@@ -1,0 +1,24 @@
+// 托特塔羅（v30）：牌庫、牌陣。抽牌、紀錄、AI 解讀在後端階段 4、7、8 定案後補上
+import type { ThothCardsResponse, ThothSpreadsResponse } from '../../types'
+
+import { request } from './client'
+
+// ===== 托特（v30，計畫書 3-13）=====
+// 整組 /api/thoth 只要登入（D2），未登入或停用帳號 401。
+
+// 78 張牌與對照資料（約 88KB gzip）。內容是靜態的，載過一次就留著（選牌器、結果頁、對應卡片共用）；
+// 失敗時不留，下次再試
+let thothCardsCache: Promise<ThothCardsResponse> | null = null
+export function fetchThothCards() {
+  if (!thothCardsCache) {
+    thothCardsCache = request<ThothCardsResponse>('/api/thoth/cards').catch((error) => {
+      thothCardsCache = null
+      throw error
+    })
+  }
+  return thothCardsCache
+}
+
+export function fetchThothSpreads() {
+  return request<ThothSpreadsResponse>('/api/thoth/spreads')
+}

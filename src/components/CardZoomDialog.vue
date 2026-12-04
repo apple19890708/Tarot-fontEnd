@@ -3,7 +3,8 @@
 // - 牌放到畫面裝得下的最大尺寸、保持 7:12 比例；先顯示正面（原圖，逆位倒過來）
 // - 點牌就翻面（3D 翻轉），背面是這個位置代表什麼；再點一次翻回正面。減少動態效果時直接切換，不做動畫
 // - 點空白處或按 Esc 關閉，焦點回到原本點的那張牌（useDialogFocus）；開著時背景不能捲動（useScrollLock）
-// 塔羅與雷諾曼的排列圖（SpreadLayout）共用，紀錄頁、日記頁也是同一個元件
+// 塔羅與雷諾曼的排列圖（SpreadLayout）共用，紀錄頁、日記頁也是同一個元件。
+// 背面可以用 back 插槽換掉（托特放這張牌的對應卡片，v30 3-5）；插槽裡不要放按鈕或連結，整張牌本身就是一個按鈕
 import { ref } from 'vue'
 
 import { CARD_IMAGE_HEIGHT, CARD_IMAGE_WIDTH } from '../lib/cardStyle'
@@ -77,13 +78,17 @@ useDialogFocus(panelEl, { initialFocus: cardEl, onEscape: () => emit('close') })
               />
               <span v-else class="flex h-full w-full items-center justify-center p-4 text-center text-title text-ink">{{ name }}</span>
             </span>
-            <!-- 背面：位置名稱與含意 -->
+            <!-- 背面：預設是位置名稱與含意。內容用 my-auto 置中（不用 justify-center：內容比牌高時上半截會被切掉、捲不到） -->
             <span
-              class="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto border-2 border-accent-hue/50 bg-surface p-6 text-center shadow-[8px_8px_0_var(--c-shade)] [backface-visibility:hidden] [transform:rotateY(180deg)]"
+              class="absolute inset-0 flex flex-col items-center overflow-y-auto border-2 border-accent-hue/50 bg-surface p-6 text-center shadow-[8px_8px_0_var(--c-shade)] [backface-visibility:hidden] [transform:rotateY(180deg)]"
             >
-              <span class="text-title font-semibold text-accent">{{ label }}</span>
-              <span class="text-body text-ink-soft">{{ prompt }}</span>
-              <span class="mt-2 text-caption text-ink-muted">{{ name }}</span>
+              <slot name="back">
+                <span class="my-auto flex flex-col items-center gap-3">
+                  <span class="text-title font-semibold text-accent">{{ label }}</span>
+                  <span class="text-body text-ink-soft">{{ prompt }}</span>
+                  <span class="mt-2 text-caption text-ink-muted">{{ name }}</span>
+                </span>
+              </slot>
             </span>
           </span>
         </button>

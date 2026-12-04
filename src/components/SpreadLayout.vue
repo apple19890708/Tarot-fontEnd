@@ -197,6 +197,11 @@ function orientationLabel(card: LayoutCard | null) {
       :label="zoomSlot.position.label"
       :prompt="zoomSlot.position.prompt"
       @close="zoomIndex = null"
-    />
+    >
+      <!-- 放大背面換成自訂內容（托特的對應卡片）：外層給 zoom-back 插槽才換，index 是第幾個位置 -->
+      <template v-if="$slots['zoom-back']" #back>
+        <slot name="zoom-back" :index="zoomIndex!" />
+      </template>
+    </CardZoomDialog>
   </div>
 </template>

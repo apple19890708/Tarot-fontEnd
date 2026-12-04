@@ -1,8 +1,9 @@
 // ===== 托特塔羅（v30，後端 src/data/thoth/、src/routes/thoth.js）=====
 // 計畫書：後端 doc/v30-thoth-tarot-plan.md。和塔羅、雷諾曼分開定義，不放寬塔羅的型別（3-11）：
 // 托特沒有正逆位，多了占星、生命之樹、希伯來字母的對應。
-// API 形狀在後端階段 1～4 定案；這裡先照後端資料檔（src/data/thoth/cards.js、astrology.js）的欄位寫，
-// 階段 5 接 API 時再對一次。新欄位一律可選，線上後端可能還是舊版
+// /cards、/spreads 照計畫書 3-13（後端階段 1 定稿）；抽牌回應在階段 4 定案後補上。
+// 之後新增的欄位一律可選，線上後端可能還是舊版
+import type { DrawMode, PositionLayout, RelationKind, SpreadPosition, SpreadShape } from './tarot'
 
 export type ThothSign =
   | 'aries'
@@ -71,4 +72,154 @@ export interface ThothZodiacAspect {
   to: number
   kind: ThothAspectKind
   tone?: ThothAspectTone
+}
+
+// ---- GET /api/thoth/cards（3-13）----
+export type ThothRank = 'ace' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10' | 'princess' | 'prince' | 'queen' | 'knight'
+
+// 牌義與受阻說法的面向。問題類型只決定顯示哪一個（3-7）：感情→love、工作與學業→career、財務→money、人際→social、其他→core
+export type ThothMeaningKey = 'core' | 'love' | 'career' | 'money' | 'social' | 'spirit'
+
+// 凱爾特十字 10 個位置的 key，和牌陣的 position.key 相同（D9）
+export type ThothCelticKey =
+  | 'present'
+  | 'challenge'
+  | 'foundation'
+  | 'past'
+  | 'conscious'
+  | 'near-future'
+  | 'self'
+  | 'environment'
+  | 'hopes-fears'
+  | 'outcome'
+
+export interface ThothCard {
+  id: number
+  slug: string
+  nameZh: string
+  nameEn: string
+  // 數字牌的標題，例如權杖九「力量」
+  title: { zh: string; en: string } | null
+  // 對應的偉特名稱：只給對照與 AI 檢查用，結果頁不顯示（3-2）
+  rwsName?: string
+  arcana: 'major' | 'minor'
+  suit: ThothSuit | null
+  rank: ThothRank | null
+  // 元素尊貴用的元素；行星大牌是 null（當中性，D4）
+  element: ThothElement | null
+  astrology: ThothAstrology
+  // 只有大牌
+  hebrew: { letter: string; name: string; meaning: string } | null
+  path: number | null
+  // 只有小牌
+  sephirah: number | null
+  // 只有宮廷牌，例如權杖女王「火中之水」
+  subElement: { zh: string; en: string; suitElement: ThothElement; rankElement: ThothElement } | null
+  keywords: string[]
+  meaning: Record<ThothMeaningKey, string>
+  // 元素尊貴判成受阻時的說法（D3）
+  blocked: Record<ThothMeaningKey, string>
+  celticHints: Record<ThothCelticKey, string>
+  // 一兩句白話：占星與生命之樹的位置代表什麼
+  correspondenceNote: string
+  // /thoth/<slug>.svg；後端階段 2 才產生，之前會 404
+  image: string
+}
+
+export interface ThothSuitInfo {
+  key: ThothSuit
+  zh: string
+  en: string
+  rws: string
+  element: ThothElement
+}
+
+export type ThothModality = 'cardinal' | 'fixed' | 'mutable'
+
+export interface ThothSignInfo {
+  key: ThothSign
+  zh: string
+  en: string
+  element: ThothElement
+  modality: ThothModality
+  ruler: ThothPlanet
+  index: number
+  from: number
+  to: number
+}
+
+export interface ThothDecanInfo {
+  index: number
+  sign: ThothSign
+  part: number
+  planet: ThothPlanet
+  from: number
+  to: number
+  cardSlug: string
+}
+
+// 對照資料：星座、行星、旬、象限、相位的名稱與關係（後端 astrology.js）
+export interface ThothAstrologyGuide {
+  elements: Record<ThothElement, { key: ThothElement; zh: string; suit: ThothSuit }>
+  modalities: Record<ThothModality, { key: ThothModality; zh: string; stage: string; firstNumber: number }>
+  planets: Record<ThothPlanet, { key: ThothPlanet; zh: string; en: string }>
+  signs: ThothSignInfo[]
+  decans: ThothDecanInfo[]
+  quadrants: Record<ThothSuit, { center: ThothSign; from: number; to: number }>
+  aspects: { key: ThothAspectKind; zh: string; distance: number; angle: number; tone: ThothAspectTone }[]
+}
+
+export type ThothPillar = 'mercy' | 'severity' | 'balance'
+export type ThothTier = 'supernal' | 'ethical' | 'astral' | 'material'
+
+export interface ThothSephirahInfo {
+  number: number
+  key: string
+  name: string
+  zh: string
+  theme: string
+  planet: ThothPlanet | null
+  body: string
+  pillar: ThothPillar
+  tier: ThothTier
+  // 生命之樹牌陣的格子位置（階段 6）：x 0～2、y 0～6
+  layout: { x: number; y: number }
+}
+
+// 對照資料：生命之樹（後端 treeOfLife.js）
+export interface ThothTreeGuide {
+  sephiroth: ThothSephirahInfo[]
+  paths: { number: number; from: number; to: number; cardSlug: string }[]
+  pillars: Record<ThothPillar, { key: ThothPillar; zh: string; side?: string; theme: string }>
+  tiers: Record<ThothTier, { key: ThothTier; zh: string; theme: string }>
+  worlds: Record<ThothSuit, { key: string; name: string; zh: string; theme: string }>
+}
+
+export interface ThothCardsResponse {
+  cards: ThothCard[]
+  suits: ThothSuitInfo[]
+  astrology: ThothAstrologyGuide
+  tree: ThothTreeGuide
+}
+
+// ---- GET /api/thoth/spreads（3-13）----
+// dignity：相鄰兩張比元素尊貴；凱爾特十字沿用塔羅的 crossing、depth、contrast、projection、arc
+export type ThothRelationKind = 'dignity' | RelationKind
+
+export interface ThothSpreadPosition extends SpreadPosition {
+  // 四元素十字的四臂：這個位置代表的元素（規則 T2 看「得位」）
+  element?: ThothElement
+}
+
+export interface ThothSpread extends SpreadShape {
+  positions: ThothSpreadPosition[]
+  relations?: { from: number; to: number; kind: ThothRelationKind }[]
+  // 單張牌陣旁邊的今日旬牌：不是抽的，由抽牌回應帶回
+  companion?: { key: string; label: string; prompt: string; layout?: PositionLayout }
+  // 可用的抽牌方式；沒有這個欄位時三種都給（黃道十二宮只有自動與輸入，3-6）
+  drawModes?: DrawMode[]
+}
+
+export interface ThothSpreadsResponse {
+  spreads: ThothSpread[]
 }
