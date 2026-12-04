@@ -228,8 +228,8 @@ router.isReady().then(() => {
 
 				<!-- 會員選單（v26 計畫 3）：頂欄只留「占卜」與會員頭像，其他頁面收進頭像的選單；手機也一樣（拿掉漢堡） -->
 				<nav class="flex shrink-0 items-center gap-3 sm:gap-4" aria-label="主要">
-					<!-- 能用雷諾曼的人：「占卜」是選單（塔羅／雷諾曼）；其他人（含訪客）維持單一連結，不給只有一個選項的選單 -->
-					<DivinationMenu v-if="canUseLenormand" />
+					<!-- 登入後「占卜」一律是選單（塔羅／托特，有權限再加雷諾曼；v30 D2）；訪客維持單一連結 -->
+					<DivinationMenu v-if="isLoggedIn" />
 					<!-- 觸控目標至少 44px 高（2026-11-26 前端優化 10） -->
 					<!-- check-rules-ignore-next-line 頂欄的像素字固定 12px，這次只改高度 -->
 					<router-link v-else to="/" class="inline-flex min-h-11 items-center font-pixel text-[12px] transition" :class="navClass('home')">占卜</router-link>

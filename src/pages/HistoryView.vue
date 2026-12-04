@@ -48,18 +48,20 @@ const spreads = ref<Spread[]>([])
 
 // 這一頁有哪些分頁由路由的 meta.recordTabs 決定（2026-11-20 拆成兩頁）：
 // 塔羅紀錄（/history）只有塔羅；股市分析紀錄（/market/records）是股票分析（預設）＋財經新聞分析（?tab=news）。
-// 雷諾曼紀錄（/lenormand/records，v27 階段 6）只有雷諾曼一個分頁。
+// 雷諾曼紀錄（/lenormand/records，v27 階段 6）只有雷諾曼一個分頁；托特紀錄（/thoth/records，v30）只有托特一個分頁。
 // 各分頁的清單與內容完全分開
-type HistoryTab = 'tarot' | 'stock' | 'news' | 'lenormand'
+type HistoryTab = 'tarot' | 'stock' | 'news' | 'lenormand' | 'thoth'
 const ALL_TABS = [
   { value: 'tarot', label: '塔羅紀錄' },
   { value: 'stock', label: '股票分析' },
   { value: 'news', label: '財經新聞' },
   { value: 'lenormand', label: '雷諾曼紀錄' },
+  { value: 'thoth', label: '托特紀錄' },
 ] as const
 const allowedTabs = computed(() => {
   const wanted = (route.meta.recordTabs as HistoryTab[] | undefined) ?? ['tarot']
-  return wanted.filter((value) => value === 'tarot' || (value === 'lenormand' ? canUseLenormand.value : canUseStock.value))
+  // 塔羅、托特（v30 D2）每個登入會員都能用；雷諾曼、股市要各自的權限
+  return wanted.filter((value) => value === 'tarot' || value === 'thoth' || (value === 'lenormand' ? canUseLenormand.value : canUseStock.value))
 })
 const TABS = computed(() => ALL_TABS.filter((option) => allowedTabs.value.includes(option.value)))
 const tab = computed<HistoryTab>(() => {
@@ -76,6 +78,7 @@ const HEADINGS = {
   stock: { eyebrow: 'Stock Analysis', title: '股票分析紀錄' },
   news: { eyebrow: 'Finance News Analysis', title: '財經新聞分析紀錄' },
   lenormand: { eyebrow: 'Lenormand Records', title: '雷諾曼紀錄' },
+  thoth: { eyebrow: 'Thoth Records', title: '托特紀錄' },
 } as const
 
 // 選中的那一筆放在網址（?id=），重新整理還是同一筆；在股票分析那一邊時 id 屬於股票紀錄，這裡不理它
@@ -370,6 +373,9 @@ onMounted(async () => {
         在雷諾曼結果頁按「保存紀錄」的占卜會留在這裡，最多 100 筆。從清單選一筆，就能重看當時的牌、組合分析與撲克花色；
         分析每次打開都依最新的規則重算。
       </p>
+      <p v-else-if="tab === 'thoth'" class="mt-1 text-body text-ink-muted">
+        在托特結果頁按「保存紀錄」的占卜會留在這裡，最多 100 筆。
+      </p>
       <p v-else-if="tab === 'stock'" class="mt-1 text-body text-ink-muted">
         在「股市追蹤」的個股分析裡跑過的 AI 深度分析會留在這裡，最多 100 筆。每一筆都留著當時的行情與持股，
         回頭看得出 AI 是根據什麼寫的。
@@ -409,6 +415,10 @@ onMounted(async () => {
 
     <StockAnalysisHistory v-if="tab === 'stock'" />
     <LenormandHistory v-else-if="tab === 'lenormand'" />
+    <!-- 托特紀錄的清單與詳情在 v30 階段 7 接上（後端 ThothReading），先放說明 -->
+    <section v-else-if="tab === 'thoth'" class="rounded-[2rem] border border-tint/10 bg-surface p-6 text-body text-ink-muted">
+      托特的保存紀錄還在開發中，完成後這裡會列出保存過的占卜。
+    </section>
     <FinanceNewsAnalysisHistory v-else-if="tab === 'news'" />
 
     <template v-else>

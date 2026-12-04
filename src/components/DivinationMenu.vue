@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// 頂欄的「占卜」選單（v27，2026-11-25 使用者要求）：選塔羅（/）或雷諾曼（/lenormand）。
-// 只有能用雷諾曼的人（admin 或開通 lenormandAccess）才會看到這個選單；其他人（含訪客）在 App 裡維持原本的單一「占卜」連結，
-// 不會出現只有一個選項的選單。
+// 頂欄的「占卜」選單（v27，2026-11-25 使用者要求）：選塔羅（/）、托特（/thoth）或雷諾曼（/lenormand）。
+// 托特開放給所有登入會員（v30 D2），所以登入後一律是選單（至少有塔羅、托特）；雷諾曼只給有權限的人（admin 或開通 lenormandAccess）。
+// 訪客在 App 裡維持原本的單一「占卜」連結。
 // 操作照會員選單（MemberMenu）的作法：點外面、Esc、選了項目都會關；方向鍵上下、Home／End 移動；目前所在的那一項亮起
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+
+import { canUseLenormand } from '../lib/auth'
 
 const route = useRoute()
 const open = ref(false)
@@ -12,13 +14,16 @@ const rootEl = ref<HTMLElement | null>(null)
 const buttonEl = ref<HTMLButtonElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
 
-const ITEMS = [
+const ALL_ITEMS = [
   { name: 'home', path: '/', label: '塔羅' },
+  { name: 'thoth', path: '/thoth', label: '托特' },
   { name: 'lenormand', path: '/lenormand', label: '雷諾曼' },
 ] as const
+// 每個登入會員都有的項目排前面，雷諾曼（要權限）排最後，有沒有權限的人前兩項位置都一樣
+const ITEMS = computed(() => ALL_ITEMS.filter((item) => item.name !== 'lenormand' || canUseLenormand.value))
 
-// 在塔羅或雷諾曼頁時，「占卜」本身也亮起（和其他頂欄連結一樣變琥珀色）
-const inDivination = computed(() => ITEMS.some((item) => item.name === route.name))
+// 在任一套牌的占卜頁時，「占卜」本身也亮起（和其他頂欄連結一樣變琥珀色）
+const inDivination = computed(() => ITEMS.value.some((item) => item.name === route.name))
 
 function items() {
   return [...(panelEl.value?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]

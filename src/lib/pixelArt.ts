@@ -1,5 +1,6 @@
 // 像素風的牌背（計畫書 doc/v01-pixel-night-home-plan.md 2.7.4）。
 // 牌面維持原圖：試過把原圖縮小再放大的像素化，效果太陽春，使用者決定不做。
+import { SEPHIROT, TREE_PATHS, sephirahOf } from './thoth/treeOfLife'
 
 // 20×30 格，深藍底、金框、菱格點、中間一彎月與四顆星。
 // 程式自己畫的圖不會被跨網域限制，可以轉成網址；放進 CSS 變數，所有牌背共用一張
@@ -164,4 +165,80 @@ function drawLenormandCardBack() {
 export function installLenormandCardBack() {
   if (!lenormandBackUrl) lenormandBackUrl = drawLenormandCardBack()
   if (lenormandBackUrl) document.documentElement.style.setProperty('--pixel-card-back', `url(${lenormandBackUrl})`)
+}
+
+// ---- 托特的牌背（v30 3-5）：生命之樹 ----
+// 和另外兩套同樣 20×30 格。深紫底、古銅框，中間是生命之樹的 22 條路徑與 10 個質點。
+// 不用克勞利原牌背的玫瑰十字或單筆六芒星（那是原牌背與特定教派的標誌，計畫書 3-5）。
+// 座標和樹圖（TreeOfLifeDiagram）共用 lib/thoth/treeOfLife.ts。
+// 用「格子邊線」座標算：畫布寬 20，中線在 10；質點畫成 2×2，中心落在 5、10、15，左右對稱
+let thothBackUrl = ''
+
+// 質點中心的 y（格子邊線座標）：照樹的高度比例縮進 30 格高的框裡
+const THOTH_BACK_ROWS: Record<number, number> = { 0: 4, 1: 7, 3: 12, 4: 15, 5: 18, 6: 21, 8: 26 }
+
+function drawThothCardBack() {
+  const w = 20
+  const h = 30
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return ''
+  const px = (x: number, y: number, color: string, cw = 1, ch = 1) => {
+    ctx.fillStyle = color
+    ctx.fillRect(x, y, cw, ch)
+  }
+  const FRAME = '#b08d57'
+  const GROUND = '#1d1233'
+  const GROUND_DOT = '#26184a'
+  const PATH = '#4f4387'
+  const NODE = '#e3c77e'
+  const CROWN = '#f6ecc8'
+
+  px(0, 0, '#120b1e', w, h)
+  px(1, 1, FRAME, w - 2, h - 2)
+  px(2, 2, GROUND, w - 4, h - 4)
+  // 四角的小點，和另外兩套牌背一樣留一點底紋
+  for (const [x, y] of [[3, 3], [16, 3], [3, 26], [16, 26]] as const) px(x, y, GROUND_DOT, 1, 1)
+
+  const center = (number: number) => {
+    const s = sephirahOf(number)!
+    return { x: 10 + s.x * 5, y: THOTH_BACK_ROWS[s.y]! }
+  }
+  // 路徑：取每一列（或每一欄）格子中心的位置畫一格
+  for (const path of TREE_PATHS) {
+    const a = center(path.from)
+    const b = center(path.to)
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    if (Math.abs(dy) >= Math.abs(dx)) {
+      for (let row = Math.min(a.y, b.y); row < Math.max(a.y, b.y); row += 1) {
+        const x = a.x + (dx * (row + 0.5 - a.y)) / dy
+        // 中柱的垂直線剛好在格線 10 上，畫兩格才左右對稱；左右兩柱的垂直線只畫外側一格，樹才不會糊成一片
+        if (Number.isInteger(x)) {
+          if (x === 10) px(9, row, PATH, 2, 1)
+          else px(x < 10 ? x - 1 : x, row, PATH)
+        }
+        else px(Math.floor(x), row, PATH)
+      }
+    } else {
+      for (let col = Math.min(a.x, b.x); col < Math.max(a.x, b.x); col += 1) {
+        const y = a.y + (dy * (col + 0.5 - a.x)) / dx
+        px(col, Number.isInteger(y) ? y - 1 : Math.floor(y), PATH)
+      }
+    }
+  }
+  // 質點：2×2，Kether（源頭）用最亮的顏色
+  for (const s of SEPHIROT) {
+    const c = center(s.number)
+    px(c.x - 1, c.y - 1, s.number === 1 ? CROWN : NODE, 2, 2)
+  }
+  return canvas.toDataURL()
+}
+
+// 托特頁進來時換成生命之樹牌背，離開時呼叫 installPixelCardBack() 換回塔羅的（同雷諾曼）
+export function installThothCardBack() {
+  if (!thothBackUrl) thothBackUrl = drawThothCardBack()
+  if (thothBackUrl) document.documentElement.style.setProperty('--pixel-card-back', `url(${thothBackUrl})`)
 }

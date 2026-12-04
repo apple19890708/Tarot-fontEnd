@@ -21,6 +21,7 @@ const PrivacyView = () => import('../pages/PrivacyView.vue')
 const AccountView = () => import('../pages/AccountView.vue')
 const VerifyEmailView = () => import('../pages/VerifyEmailView.vue')
 const LenormandView = () => import('../pages/LenormandView.vue')
+const ThothView = () => import('../pages/ThothView.vue')
 
 // meta.auth：要登入；meta.role：要指定角色；meta.guest：已登入就不該再看到（登入／註冊頁）
 // meta.wide：資料多的頁面，桌機的內容區放寬到 1600px（一般頁面 1280px）
@@ -61,6 +62,11 @@ const routes = [
   // 雷諾曼紀錄（v27 階段 6）：和塔羅紀錄、股市分析紀錄同一頁（HistoryView），分頁由 recordTabs 決定。
   // 放在會員選單的「雷諾曼」一組（D8：這一組只放紀錄），沒權限的人看不到
   { path: '/lenormand/records', name: 'lenormand-records', component: HistoryView, meta: { auth: true, lenormand: true, title: '雷諾曼紀錄', scene: 'interior', menuGroup: 'lenormand', menuOrder: 1, recordTabs: ['lenormand'] } },
+  // 托特塔羅（v30 3-1、D1、D2）：第三套牌。開放給所有登入會員，不另設開通權限，所以只有 meta.auth。
+  // 入口在頂欄的「占卜」選單（登入後一律是選單），不列在會員選單（hidden）
+  { path: '/thoth', name: 'thoth', component: ThothView, meta: { auth: true, hidden: true, title: '托特塔羅', ...DIVINATION_SCENE } },
+  // 托特紀錄（v30 3-1）：和其他紀錄同一頁（HistoryView），放在會員選單的「托特」一組。清單與詳情在階段 7 接上
+  { path: '/thoth/records', name: 'thoth-records', component: HistoryView, meta: { auth: true, title: '托特紀錄', scene: 'interior', menuGroup: 'thoth', menuOrder: 1, recordTabs: ['thoth'] } },
   // 股市分析紀錄：原本「我的紀錄」的股票分析與財經新聞分析（2026-11-20 拆出來），排在股市追蹤後面
   { path: '/market/records', name: 'market-records', component: HistoryView, meta: { auth: true, stock: true, title: '股市分析紀錄', scene: 'interior', menuGroup: 'stock', menuOrder: 2, recordTabs: ['stock', 'news'] } },
   { path: '/login', name: 'login', component: LoginView, meta: { guest: true, title: '登入', scene: 'door', sceneDim: 0.1 } },
