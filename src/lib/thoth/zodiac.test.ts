@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { birthDecanOf, decanAt, formatRange, rangeMid, rangeSpan, ringSector, signIndexAt, sunLongitude, wheelPoint } from './zodiac'
+import { birthDecanOf, birthDecanPayload, decanAt, formatRange, rangeMid, rangeSpan, ringSector, signIndexAt, sunLongitude, wheelPoint } from './zodiac'
 
 // 兩個角度的差（考慮 0°／360° 繞回）
 function angleDiff(a: number, b: number) {
@@ -77,6 +77,12 @@ describe('本命旬（台北中午）', () => {
     const result = birthDecanOf('2026-03-20')
     expect(result?.decan).toBe(35)
     expect(result?.neighbor).toBe(0)
+  })
+
+  it('請求欄位：交界日才帶 birthDecanAlt', () => {
+    expect(birthDecanPayload('2026-12-04')).toEqual({ birthDecan: 25 })
+    expect(birthDecanPayload('2026-03-20')).toEqual({ birthDecan: 35, birthDecanAlt: 0 })
+    expect(birthDecanPayload('')).toEqual({})
   })
 
   it('不合法的日期回傳 null', () => {

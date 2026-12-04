@@ -169,3 +169,12 @@ export function birthDecanOf(isoDate: string) {
     neighbor: offset < DECAN_EDGE ? decanAt(longitude - 10) : offset > 10 - DECAN_EDGE ? decanAt(longitude + 10) : null,
   }
 }
+
+// 抽牌請求要帶的本命欄位（D6：只送旬編號，日期不送）。
+// 交界日多送 birthDecanAlt（相鄰的那一旬，2026-12-04 使用者決定），後端兩旬都列出並標「交界日」。
+// 沒填或日期不合法時回傳空物件，請求就不帶這兩個欄位
+export function birthDecanPayload(isoDate: string): { birthDecan?: number; birthDecanAlt?: number } {
+  const result = birthDecanOf(isoDate)
+  if (!result) return {}
+  return result.neighbor === null ? { birthDecan: result.decan } : { birthDecan: result.decan, birthDecanAlt: result.neighbor }
+}
