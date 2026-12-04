@@ -1,5 +1,6 @@
-// 托特塔羅（v30）：牌庫、牌陣。抽牌、紀錄、AI 解讀在後端階段 4、7、8 定案後補上
-import type { ThothCardsResponse, ThothSpreadsResponse } from '../../types'
+// 托特塔羅（v30）：牌庫、牌陣、今日星空。抽牌、紀錄、AI 解讀在後端階段 4、7、8 定案後補上
+import type { ThothCardsResponse, ThothSky, ThothSpreadsResponse } from '../../types'
+import { alignSkyTime } from '../thoth/sky'
 
 import { request } from './client'
 
@@ -21,4 +22,10 @@ export function fetchThothCards() {
 
 export function fetchThothSpreads() {
   return request<ThothSpreadsResponse>('/api/thoth/spreads')
+}
+
+// 今日星空（3-14）：省略 at 就是現在（後端快取 5 分鐘）；要查別的時間會先對齊到 10 分鐘，瀏覽器快取才用得上
+export function fetchThothSky(at?: Date) {
+  const suffix = at ? `?at=${encodeURIComponent(alignSkyTime(at))}` : ''
+  return request<ThothSky>(`/api/thoth/sky${suffix}`)
 }

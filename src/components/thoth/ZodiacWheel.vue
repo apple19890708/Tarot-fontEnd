@@ -125,7 +125,7 @@ const planetRow = computed(() =>
   PLANET_KEYS.map((planet) => ({
     planet,
     cards: props.cards.filter((c) => c.astrology.kind === 'planet' && c.astrology.planet === planet),
-    sky: props.sky.find((b) => b.planet === planet),
+    sky: props.sky.find((b) => b.key === planet),
   })),
 )
 
@@ -275,13 +275,13 @@ const birthDecanValid = computed(() => typeof props.birthDecan === 'number' && p
       </g>
 
       <!-- 今日七顆星：太陽用金色底；逆行的虛線外框 -->
-      <g v-for="body in skyMarks" :key="body.planet" role="img" :aria-label="`${PLANET_NAMES[body.planet]}${body.retrograde ? '（逆行）' : ''}`">
+      <g v-for="body in skyMarks" :key="body.key" role="img" :aria-label="`${PLANET_NAMES[body.key]}${body.retrograde ? '（逆行）' : ''}`">
         <circle :cx="body.point.x" :cy="body.point.y" r="9.5" class="fill-surface" />
         <circle
           :cx="body.point.x"
           :cy="body.point.y"
           r="9.5"
-          :class="[body.planet === 'sun' ? 'fill-accent-hue/35' : 'fill-surface', body.retrograde ? 'stroke-danger' : body.planet === 'sun' ? 'stroke-accent' : 'stroke-ink-soft']"
+          :class="[body.key === 'sun' ? 'fill-accent-hue/35' : 'fill-surface', body.retrograde ? 'stroke-warn' : body.key === 'sun' ? 'stroke-accent' : 'stroke-ink-soft']"
           stroke-width="1.5"
           :stroke-dasharray="body.retrograde ? '3 2' : undefined"
         />
@@ -291,9 +291,9 @@ const birthDecanValid = computed(() => typeof props.birthDecan === 'number' && p
           text-anchor="middle"
           dominant-baseline="central"
           font-size="12"
-          :class="body.planet === 'sun' ? 'fill-accent' : 'fill-ink'"
+          :class="body.key === 'sun' ? 'fill-accent' : 'fill-ink'"
         >
-          {{ PLANET_SHORT[body.planet] }}
+          {{ PLANET_SHORT[body.key] }}
         </text>
       </g>
     </svg>
@@ -333,7 +333,7 @@ const birthDecanValid = computed(() => typeof props.birthDecan === 'number' && p
         外圈：今天七顆星的位置
       </li>
       <li v-if="hasRetrograde" class="inline-flex items-center gap-1.5">
-        <span class="inline-block h-3 w-3 rounded-full border border-dashed border-danger" aria-hidden="true" />
+        <span class="inline-block h-3 w-3 rounded-full border border-dashed border-warn" aria-hidden="true" />
         逆行中
       </li>
     </ul>
@@ -349,7 +349,7 @@ const birthDecanValid = computed(() => typeof props.birthDecan === 'number' && p
         <span class="font-semibold">{{ PLANET_SHORT[row.planet] }}</span>
         {{ PLANET_NAMES[row.planet] }}
         <span v-for="card in row.cards" :key="card.id">．{{ card.name }}</span>
-        <span v-if="row.sky?.retrograde" class="text-danger">．逆行</span>
+        <span v-if="row.sky?.retrograde" class="text-warn">．逆行</span>
       </li>
     </ul>
 

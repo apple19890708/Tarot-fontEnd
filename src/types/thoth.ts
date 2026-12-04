@@ -58,12 +58,52 @@ export interface ThothZodiacMark {
   label?: string
 }
 
-// 今日星空的一顆星（/sky，3-4）
+// ---- GET /api/thoth/sky（3-14）----
+// 今日星空的一顆星。bodies 固定 7 筆，順序 sun、moon、mercury、venus、mars、jupiter、saturn
 export interface ThothSkyBody {
-  planet: ThothPlanet
+  key: ThothPlanet
+  // 黃經 0°～360°
   longitude: number
+  sign?: ThothSign
+  // 在該星座的第幾度（0～30）
+  degree?: number
+  decan?: number
+  // 這一旬的數字牌 slug
+  decanCard?: string
+  // 每天幾度，負的是逆行；太陽、月亮是 null
+  speed?: number | null
   retrograde?: boolean
   stationary?: boolean
+}
+
+export type ThothMoonPhaseKey =
+  | 'new'
+  | 'waxing-crescent'
+  | 'first-quarter'
+  | 'waxing-gibbous'
+  | 'full'
+  | 'waning-gibbous'
+  | 'last-quarter'
+  | 'waning-crescent'
+
+export interface ThothSky {
+  // 10 分鐘段的開始（UTC ISO）；顯示時由前端換成台北時間
+  at: string
+  taipeiDate: string
+  bodies: ThothSkyBody[]
+  // 太陽所在的旬（今日旬牌）、範圍內的宮廷牌、象限的王牌與公主（D7）
+  sun: {
+    decan: number
+    sign: ThothSign
+    planet: ThothPlanet
+    decanCard: string
+    court: string
+    quadrantSuit: ThothSuit
+    quadrantCards: string[]
+  }
+  moonPhase: { key: ThothMoonPhaseKey; zh: string; angle: number }
+  retrograde: ThothPlanet[]
+  stationary: ThothPlanet[]
 }
 
 // 兩張牌之間的星座相位（規則 T4 算好的結果，前端只畫線）
