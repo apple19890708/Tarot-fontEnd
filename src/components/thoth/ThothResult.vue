@@ -4,7 +4,8 @@
 // - 沒有正逆位；受阻的牌牌義改看受阻說法（ThothCardItem）
 // - 單張牌陣旁邊並列今日旬牌（companion，不是抽的）
 // - 牌義、對應、對照資料都來自 /cards（api.ts 快取）；抽牌回應只有精簡的牌與分析
-// - 保存紀錄是階段 7、AI 解讀是階段 8，這一版只有重抽與重新開始
+// - 保存紀錄（階段 7）：結果預設不留存，按「保存紀錄」才存進托特紀錄；紀錄頁、日記頁用 hide-flow-actions 隱藏這排按鈕
+// - AI 解讀是階段 8
 import { computed, ref } from 'vue'
 
 import CardZoomDialog from '../CardZoomDialog.vue'
@@ -24,6 +25,7 @@ import type {
   SpreadShape,
   ThothAstrologyGuide,
   ThothCard,
+  SaveStatus,
   ThothReadingCardRef,
   ThothReadingResponse,
   ThothSpread,
@@ -43,11 +45,16 @@ const props = defineProps<{
   guide: { astrology: ThothAstrologyGuide; tree: ThothTreeGuide } | null
   meaningsLoading: boolean
   meaningsError: string
-  // 紀錄頁（階段 7）：不顯示重抽、重新開始
+  // 保存紀錄（階段 7）：沒給就不顯示保存按鈕
+  saveStatus?: SaveStatus
+  saveError?: string
+  // 紀錄頁、日記頁：不顯示保存、重抽、重新開始
   hideFlowActions?: boolean
 }>()
 
-const emit = defineEmits<{ restart: []; redraw: [] }>()
+const emit = defineEmits<{ restart: []; redraw: []; saveReading: [] }>()
+
+const saveLabel = computed(() => (props.saveStatus === 'saving' ? '保存中…' : props.saveStatus === 'saved' ? '已保存' : '保存紀錄'))
 
 const analysis = computed(() => props.reading.analysis)
 const sections = computed(() => props.reading.text?.sections ?? [])
@@ -189,6 +196,17 @@ function openSkyCard(slug: string) {
           <p v-if="birthLabel" class="text-caption text-ink-muted">本命旬：{{ birthLabel }}</p>
         </div>
         <div v-if="!hideFlowActions" class="flex flex-wrap gap-2">
+          <!-- 結果預設不留存，按這個才會存進「托特紀錄」（和塔羅、雷諾曼結果頁一樣） -->
+          <button
+            v-if="saveStatus"
+            class="cursor-pointer border-2 px-3 py-1.5 font-pixel text-button text-accent transition disabled:cursor-not-allowed disabled:opacity-60 active:translate-x-[2px] active:translate-y-[2px]"
+            :class="saveStatus === 'saved' ? 'border-accent-hue/40 bg-accent-hue/15' : 'border-accent-hue/30 bg-accent-hue/10 hover:bg-accent-hue/20'"
+            type="button"
+            :disabled="saveStatus === 'saving' || saveStatus === 'saved'"
+            @click="emit('saveReading')"
+          >
+            {{ saveLabel }}
+          </button>
           <button
             class="cursor-pointer border-2 border-tint/15 px-3 py-1.5 font-pixel text-button text-ink-soft transition hover:bg-tint/10 active:translate-x-[2px] active:translate-y-[2px]"
             type="button"
@@ -209,6 +227,10 @@ function openSkyCard(slug: string) {
         {{ reading.question || '未填寫問題，這次以當下整體的狀況為主。' }}
       </p>
       <p v-if="reading.overview" class="text-body text-ink-soft">{{ reading.overview }}</p>
+      <p v-if="saveError" class="border-2 border-danger-hue/20 bg-danger-hue/10 px-4 py-3 text-body text-danger">{{ saveError }}</p>
+      <p v-else-if="saveStatus === 'saved'" class="text-body text-ink-muted">
+        已經存進「托特紀錄」，之後可以從會員選單回去重看這次的牌與分析；今日星空會留在抽牌的那一刻。
+      </p>
     </div>
 
     <SkyBanner :sky="reading.sky" :cards="cards" :signs="guide?.astrology.signs ?? []" @open-card="openSkyCard" />

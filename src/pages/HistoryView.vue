@@ -14,6 +14,7 @@ import { useTarotNarration, type NarrationView } from '../lib/useTarotNarration'
 import FinanceNewsAnalysisHistory from '../components/market/FinanceNewsAnalysisHistory.vue'
 import StockAnalysisHistory from '../components/market/StockAnalysisHistory.vue'
 import LenormandHistory from '../components/lenormand/LenormandHistory.vue'
+import ThothHistory from '../components/thoth/ThothHistory.vue'
 import {
   deleteReading,
   fetchReadingDetail,
@@ -374,7 +375,8 @@ onMounted(async () => {
         分析每次打開都依最新的規則重算。
       </p>
       <p v-else-if="tab === 'thoth'" class="mt-1 text-body text-ink-muted">
-        在托特結果頁按「保存紀錄」的占卜會留在這裡，最多 100 筆。
+        在托特結果頁按「保存紀錄」的占卜會留在這裡，最多 100 筆。從清單選一筆，就能重看當時的牌、元素關係與組合分析；
+        今日星空停在抽牌的那一刻，分析每次打開都依最新的規則重算。
       </p>
       <p v-else-if="tab === 'stock'" class="mt-1 text-body text-ink-muted">
         在「股市追蹤」的個股分析裡跑過的 AI 深度分析會留在這裡，最多 100 筆。每一筆都留著當時的行情與持股，
@@ -415,10 +417,7 @@ onMounted(async () => {
 
     <StockAnalysisHistory v-if="tab === 'stock'" />
     <LenormandHistory v-else-if="tab === 'lenormand'" />
-    <!-- 托特紀錄的清單與詳情在 v30 階段 7 接上（後端 ThothReading），先放說明 -->
-    <section v-else-if="tab === 'thoth'" class="rounded-[2rem] border border-tint/10 bg-surface p-6 text-body text-ink-muted">
-      托特的保存紀錄還在開發中，完成後這裡會列出保存過的占卜。
-    </section>
+    <ThothHistory v-else-if="tab === 'thoth'" />
     <FinanceNewsAnalysisHistory v-else-if="tab === 'news'" />
 
     <template v-else>

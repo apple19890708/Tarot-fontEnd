@@ -19,15 +19,21 @@ const journalPath = journalPathOf
 
 const isFuture = () => props.date > props.today
 
-// 當天的占卜依牌組連到各自的紀錄頁（v27 3-10）：塔羅到塔羅紀錄、雷諾曼到雷諾曼紀錄；舊版後端沒有 deck，一律當塔羅
+// 當天的占卜依牌組連到各自的紀錄頁（v27 3-10、v30 3-16）：塔羅到塔羅紀錄、雷諾曼到雷諾曼紀錄、托特到托特紀錄；
+// 舊版後端沒有 deck，一律當塔羅
+const RECORD_ROUTES = { tarot: 'history', lenormand: 'lenormand-records', thoth: 'thoth-records' } as const
 function readingLink(reading: CalendarReading) {
-  return reading.deck === 'lenormand' ? { name: 'lenormand-records', query: { id: reading.id } } : { name: 'history', query: { id: reading.id } }
+  return { name: RECORD_ROUTES[reading.deck ?? 'tarot'] ?? 'history', query: { id: reading.id } }
 }
+
+// 塔羅以外的牌組在當天清單上加個小標
+const DECK_BADGES: Partial<Record<NonNullable<CalendarReading['deck']>, string>> = { lenormand: '雷諾曼', thoth: '托特' }
 
 // 日記寫在哪一種內容底下（標籤用）
 function journalKindLabel(target: string) {
   if (target.startsWith('stock:')) return '股票日記'
   if (target.startsWith('lenormand:')) return '雷諾曼紀錄'
+  if (target.startsWith('thoth:')) return '托特紀錄'
   return '占卜紀錄'
 }
 
@@ -90,8 +96,8 @@ watch(
             >
               <p class="flex items-baseline justify-between gap-2">
                 <span class="flex min-w-0 items-baseline gap-1.5">
-                  <!-- 雷諾曼的紀錄加一個小標，和塔羅分得出來 -->
-                  <span v-if="reading.deck === 'lenormand'" class="shrink-0 border border-accent-hue/40 px-1 text-caption leading-tight text-accent">雷諾曼</span>
+                  <!-- 雷諾曼、托特的紀錄加一個小標，和塔羅分得出來 -->
+                  <span v-if="reading.deck && DECK_BADGES[reading.deck]" class="shrink-0 border border-accent-hue/40 px-1 text-caption leading-tight text-accent">{{ DECK_BADGES[reading.deck] }}</span>
                   <span class="min-w-0 truncate text-body text-ink" :title="reading.question || '（沒有寫問題）'">{{ reading.question || '（沒有寫問題）' }}</span>
                 </span>
                 <span class="shrink-0 text-caption tabular-nums text-ink-muted">{{ timeOf(reading.createdAt) }}</span>

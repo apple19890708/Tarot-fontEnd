@@ -1,5 +1,15 @@
-// 托特塔羅（v30）：牌庫、牌陣、今日星空、抽牌。紀錄、AI 解讀在後端階段 7、8 定案後補上
-import type { ThothCardsResponse, ThothReadingRequest, ThothReadingResponse, ThothSky, ThothSpreadsResponse } from '../../types'
+// 托特塔羅（v30）：牌庫、牌陣、今日星空、抽牌、紀錄（階段 7）。AI 解讀在後端階段 8 定案後補上
+import type {
+  ThothCardsResponse,
+  ThothReadingDetail,
+  ThothReadingRequest,
+  ThothReadingResponse,
+  ThothReadingsResponse,
+  ThothSaveRequest,
+  ThothSaveResponse,
+  ThothSky,
+  ThothSpreadsResponse,
+} from '../../types'
 import { alignSkyTime } from '../thoth/sky'
 
 import { request } from './client'
@@ -44,4 +54,31 @@ export function createThothManualReading(payload: ThothReadingRequest & { cards:
     method: 'POST',
     body: JSON.stringify(payload),
   })
+}
+
+// ---- 托特紀錄（階段 7，計畫書 3-16）：只看得到、動得到自己的；別人的、不存在的一律 404，資料庫沒連上 503 ----
+export function saveThothReading(payload: ThothSaveRequest) {
+  return request<ThothSaveResponse>('/api/thoth/readings', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+// 新到舊；pageSize 最多 50
+export function fetchThothReadings(params: { page?: number; pageSize?: number } = {}) {
+  const query = new URLSearchParams()
+  if (params.page) query.set('page', String(params.page))
+  if (params.pageSize) query.set('pageSize', String(params.pageSize))
+  const suffix = query.toString() ? `?${query}` : ''
+  return request<ThothReadingsResponse>(`/api/thoth/readings${suffix}`)
+}
+
+// 存下的資料重算不了（牌陣改版後張數不符）時 409
+export function fetchThothReadingDetail(id: string) {
+  return request<ThothReadingDetail>(`/api/thoth/readings/${encodeURIComponent(id)}`)
+}
+
+// 連同這筆的日記一起刪
+export function deleteThothReading(id: string) {
+  return request<{ deleted: boolean }>(`/api/thoth/readings/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 日記頁（v26 計畫 2，2026-11-20 使用者要求「寫日記自己獨立一個頁面」）：
 // 左邊是原本的內容（塔羅紀錄的結果，或這檔股票的所有分析），右邊是日記；上面切換「編輯／唯讀」。
-// 網址：/journal/reading/<紀錄 id>、/journal/lenormand/<雷諾曼紀錄 id>（v27 階段 6）、/journal/stock/<市場>/<代號>（股票一檔一本，v26 計畫 2-2）；
+// 網址：/journal/reading/<紀錄 id>、/journal/lenormand/<雷諾曼紀錄 id>（v27 階段 6）、/journal/thoth/<托特紀錄 id>（v30 階段 7）、/journal/stock/<市場>/<代號>（股票一檔一本，v26 計畫 2-2）；
 // 舊的 /journal/stock/<分析 id> 查那筆分析後轉到那檔的日記頁。每日一牌的日記 2026-11-20 使用者決定拿掉。
 // ?mode=edit 編輯（預設唯讀）、?new=1 一進來就打開新的一篇。手機寬度放不下兩欄，改成上方分頁切換「日記／原本的內容」
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -11,6 +11,7 @@ import SkeletonBlock from '../components/SkeletonBlock.vue'
 import StepResult from '../components/StepResult.vue'
 import StockJournalSide from '../components/journal/StockJournalSide.vue'
 import LenormandResult from '../components/lenormand/LenormandResult.vue'
+import ThothResult from '../components/thoth/ThothResult.vue'
 import {
   fetchLenormandCards,
   fetchLenormandReadingDetail,
@@ -20,6 +21,9 @@ import {
   fetchStockAnalyses,
   fetchStockAnalysisRecord,
   fetchStockJournalInfo,
+  fetchThothCards,
+  fetchThothReadingDetail,
+  fetchThothSpreads,
 } from '../lib/api'
 import { asyncPanel } from '../lib/asyncPanel'
 import { taipeiToday } from '../lib/dailyCard'
@@ -36,6 +40,11 @@ import type {
   Spread,
   StockAnalysisSummary,
   StockJournalInfo,
+  ThothAstrologyGuide,
+  ThothCard,
+  ThothReadingDetail,
+  ThothSpread,
+  ThothTreeGuide,
 } from '../types'
 
 // 編輯器（Tiptap）較大，分開載入
@@ -44,12 +53,13 @@ const JournalTimeline = asyncPanel(() => import('../components/journal/JournalTi
 const route = useRoute()
 const router = useRouter()
 
-// reading＝塔羅紀錄；lenormand＝雷諾曼紀錄（v27 階段 6）；stock＝一檔股票（/journal/stock/<市場>/<代號>）；
+// reading＝塔羅紀錄；lenormand＝雷諾曼紀錄（v27 階段 6）；thoth＝托特紀錄（v30 階段 7）；stock＝一檔股票（/journal/stock/<市場>/<代號>）；
 // legacy-stock＝舊網址 /journal/stock/<分析 id>（2026-11-20 第一版），讀到分析後轉到那檔的日記頁
-const kind = computed<'reading' | 'lenormand' | 'stock' | 'legacy-stock' | ''>(() => {
+const kind = computed<'reading' | 'lenormand' | 'thoth' | 'stock' | 'legacy-stock' | ''>(() => {
   if (route.params.market !== undefined) return 'stock'
   if (route.params.kind === 'reading') return 'reading'
   if (route.params.kind === 'lenormand') return 'lenormand'
+  if (route.params.kind === 'thoth') return 'thoth'
   if (route.params.kind === 'stock') return 'legacy-stock'
   return ''
 })
@@ -190,6 +200,12 @@ const lenormandSpreads = ref<LenormandSpread[]>([])
 const lenormandCards = ref(new Map<number, LenormandCard>())
 const lenormandGuide = ref<LenormandPlayingCardGuide | null>(null)
 const lenormandMeaningsError = ref('')
+// 托特紀錄：結果、排列圖的牌陣定義、牌義與對照資料（/cards，api.ts 快取）
+const thoth = ref<ThothReadingDetail | null>(null)
+const thothSpreads = ref<ThothSpread[]>([])
+const thothCards = ref<ThothCard[]>([])
+const thothGuide = ref<{ astrology: ThothAstrologyGuide; tree: ThothTreeGuide } | null>(null)
+const thothMeaningsError = ref('')
 let loadRequest = 0
 // 股市諮詢的行情：和我的紀錄同一套（沒存到就查最新、更新報價有作用）。
 // 要寫在下面 immediate 的 watch(target, load) 前面：load 一開始就會用到它
@@ -202,6 +218,7 @@ async function load() {
   loadError.value = ''
   reading.value = null
   lenormand.value = null
+  thoth.value = null
   stockInfo.value = null
   stockAnalyses.value = []
   journalCount.value = null
@@ -235,6 +252,22 @@ async function load() {
       } else {
         lenormandMeaningsError.value = cardResult?.reason instanceof Error ? cardResult.reason.message : '牌義載入失敗，請重新整理再試一次。'
       }
+    } else if (kind.value === 'thoth') {
+      // 同雷諾曼：牌陣定義、牌義讀不到只是少了排列圖或牌義，紀錄本身讀不到才算失敗
+      const [detail, spreadResult, cardResult] = await Promise.all([
+        fetchThothReadingDetail(targetId.value),
+        Promise.allSettled([fetchThothSpreads()]).then(([result]) => result),
+        Promise.allSettled([fetchThothCards()]).then(([result]) => result),
+      ])
+      if (own !== loadRequest) return
+      thoth.value = detail
+      thothSpreads.value = spreadResult?.status === 'fulfilled' ? spreadResult.value.spreads : []
+      if (cardResult?.status === 'fulfilled') {
+        thothCards.value = cardResult.value.cards
+        thothGuide.value = { astrology: cardResult.value.astrology, tree: cardResult.value.tree }
+      } else {
+        thothMeaningsError.value = cardResult?.reason instanceof Error ? cardResult.reason.message : '牌義載入失敗，請重新整理再試一次。'
+      }
     } else if (kind.value === 'legacy-stock') {
       // 舊網址：查那筆分析是哪一檔，轉到那檔的日記頁（保留 ?mode、?entry 這些）
       const { analysis } = await fetchStockAnalysisRecord(targetId.value)
@@ -264,6 +297,7 @@ watch(target, load, { immediate: true })
 
 const resultSpread = computed(() => spreadForReading(spreads.value, reading.value?.reading))
 const lenormandSpread = computed(() => lenormandSpreads.value.find((spread) => spread.key === lenormand.value?.spread.key) ?? null)
+const thothSpread = computed(() => thothSpreads.value.find((spread) => spread.key === thoth.value?.spread.key) ?? null)
 const narrationText = computed(() => reading.value?.narration?.text ?? '')
 // 結果頁（StepResult）用的 AI 解讀：日記頁只顯示存下來的那一篇，不能重新產生（沒有 request／stop）
 const narrationView: NarrationView = reactive({
@@ -284,16 +318,20 @@ const stockLabel = computed(() => {
 const subtitle = computed(() => {
   if (kind.value === 'stock') return stockLabel.value ? `${stockLabel.value} 的股票日記` : ''
   if (kind.value === 'lenormand') return lenormand.value ? lenormand.value.question || '（沒有寫問題）' : ''
+  if (kind.value === 'thoth') return thoth.value ? thoth.value.question || '（沒有寫問題）' : ''
   return reading.value ? reading.value.reading.question || '（沒有寫問題）' : ''
 })
 // 回到哪裡、左欄叫什麼，依日記寫在哪一種內容底下決定
 const backLink = computed(() => {
   if (kind.value === 'reading') return { name: 'history', query: { id: targetId.value } }
   if (kind.value === 'lenormand') return { name: 'lenormand-records', query: { id: targetId.value } }
+  if (kind.value === 'thoth') return { name: 'thoth-records', query: { id: targetId.value } }
   return { name: 'market-records' }
 })
-const backLabel = computed(() => ({ reading: '回到塔羅紀錄', lenormand: '回到雷諾曼紀錄' })[kind.value as 'reading' | 'lenormand'] ?? '回到股市分析紀錄')
-const infoLabel = computed(() => (kind.value === 'reading' || kind.value === 'lenormand' ? '原本的占卜' : '這檔的分析'))
+const DIVINATION_BACK_LABELS = { reading: '回到塔羅紀錄', lenormand: '回到雷諾曼紀錄', thoth: '回到托特紀錄' } as const
+const isDivination = computed(() => kind.value in DIVINATION_BACK_LABELS)
+const backLabel = computed(() => (isDivination.value ? DIVINATION_BACK_LABELS[kind.value as keyof typeof DIVINATION_BACK_LABELS] : '回到股市分析紀錄'))
+const infoLabel = computed(() => (isDivination.value ? '原本的占卜' : '這檔的分析'))
 // 交給日記：市場與現在的股價（新的一篇帶入「寫的時候的股價」）；股價日期用台北時間
 const journalStock = computed(() => {
   if (kind.value !== 'stock') return null
@@ -387,6 +425,17 @@ const segmentClass = (on: boolean) => (on ? 'relative z-[1] border-ink-soft/70 b
               ? { status: 'done', text: lenormand.narration.text, error: '', saved: null, isRecord: true, readOnly: true }
               : undefined
           "
+          hide-flow-actions
+        />
+
+        <ThothResult
+          v-else-if="thoth"
+          :reading="thoth"
+          :spread="thothSpread"
+          :cards="thothCards"
+          :guide="thothGuide"
+          :meanings-loading="false"
+          :meanings-error="thothMeaningsError"
           hide-flow-actions
         />
 

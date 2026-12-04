@@ -39,10 +39,10 @@ export interface CalendarReading {
   question: string
   spreadName: string
   createdAt: string
-  // 「愚人逆」這種牌名＋正逆位；雷諾曼是中文牌名（沒有正逆位）
+  // 「愚人逆」這種牌名＋正逆位；雷諾曼、托特是中文牌名（沒有正逆位）
   cards: string[]
-  // 哪一套牌（v27 3-10）：雷諾曼的紀錄連到雷諾曼紀錄；舊版後端沒有這個欄位，一律當塔羅
-  deck?: 'tarot' | 'lenormand'
+  // 哪一套牌（v27 3-10、v30 3-16）：雷諾曼、托特的紀錄連到各自的紀錄頁；舊版後端沒有這個欄位，一律當塔羅
+  deck?: 'tarot' | 'lenormand' | 'thoth'
 }
 
 // ---- 占卜日記（v26 計畫 2）----

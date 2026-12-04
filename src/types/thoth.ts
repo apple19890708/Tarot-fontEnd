@@ -477,3 +477,46 @@ export interface ThothReadingResponse {
   sky: ThothSky
   text: { sections: ThothTextSection[] }
 }
+
+// ---- 托特紀錄（階段 7，計畫書 3-16）：只存輸入，讀取時後端依存下的牌號與抽牌時間重算 ----
+export interface ThothSaveRequest extends ThothReadingRequest {
+  cards: number[]
+  // 後端洗牌的送 draw；扇形、輸入實體牌送 manual
+  mode?: 'draw' | 'manual'
+  // 抽牌回應的 at 原樣送回（7 天內）：紀錄的今日星空依它重算
+  at?: string
+}
+
+export interface ThothSaveResponse {
+  id: string
+  createdAt: string
+}
+
+// 列表的一筆：cards 只有前 5 張
+export interface ThothReadingSummary {
+  id: string
+  question: string
+  domain: ThothDomain | null
+  spreadKey: string
+  spreadName: string
+  cardCount: number
+  cards: { id: number; nameZh: string }[]
+  hasNarration: boolean
+  // 抽牌時間（今日星空用的那一刻）
+  skyAt?: string
+  createdAt: string
+}
+
+export interface ThothReadingsResponse {
+  page: number
+  pageSize: number
+  total: number
+  readings: ThothReadingSummary[]
+}
+
+// 詳情：和抽牌回應同一個形狀，多了紀錄的 id、時間與 AI 解讀（階段 8 才有內容，目前一律 null）
+export interface ThothReadingDetail extends ThothReadingResponse {
+  id: string
+  createdAt: string
+  narration: { text: string; model?: string; createdAt?: string } | null
+}

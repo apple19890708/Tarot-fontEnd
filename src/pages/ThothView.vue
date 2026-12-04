@@ -5,14 +5,14 @@
 // - 沒有正逆位；選牌器分大牌與四個花色；生命之樹牌背
 // - 結果頁（ThothResult）：今日星空、排列圖、元素關係、逐張牌義、生命之樹與黃道輪、組合分析
 // - 生命之樹、黃道十二宮牌陣（階段 6）照格子輸入實體牌；黃道十二宮中間那塊放今日星空與本命旬
-// - 保存紀錄是階段 7；AI 解讀是階段 8
+// - 保存紀錄（階段 7）：只送輸入與抽牌時間 at，分析由後端讀取時重算；AI 解讀是階段 8
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import StepDraw from '../components/StepDraw.vue'
 import StepQuestion from '../components/StepQuestion.vue'
 import ThothBirthField from '../components/thoth/ThothBirthField.vue'
 import ThothResult from '../components/thoth/ThothResult.vue'
-import { createThothManualReading, drawThothReading, fetchThothCards, fetchThothSpreads } from '../lib/api'
+import { createThothManualReading, drawThothReading, fetchThothCards, fetchThothSpreads, saveThothReading } from '../lib/api'
 import { thothCardGroups, thothCardLabel } from '../lib/cardGroups'
 import { installPixelCardBack, installThothCardBack } from '../lib/pixelArt'
 import { useSceneSync } from '../lib/sceneBus'
@@ -21,6 +21,7 @@ import { birthDecanPayload } from '../lib/thoth/zodiac'
 import { READING_STEPS as STEPS, useReadingFlow } from '../lib/useReadingFlow'
 import type {
   DrawMode,
+  SaveStatus,
   ThothAstrologyGuide,
   ThothCard,
   ThothDomain,
@@ -68,7 +69,11 @@ const flow = useReadingFlow<ThothSpread, ThothDrawCard, ThothReadingResponse>({
     return createThothManualReading({ ...requestBase(spread), cards: source.map((card) => card.number) })
   },
   onResult: () => {
+    resetSave()
     void loadMeanings()
+  },
+  onReset: () => {
+    resetSave()
   },
 })
 
@@ -135,6 +140,44 @@ async function loadMeanings() {
     meaningsError.value = error instanceof Error ? error.message : '牌義載入失敗，請重新整理再試一次。'
   } finally {
     meaningsLoading.value = false
+  }
+}
+
+// ---- 保存紀錄（階段 7，計畫書 3-16）----
+const saveStatus = ref<SaveStatus>('idle')
+const saveError = ref('')
+
+function resetSave() {
+  saveStatus.value = 'idle'
+  saveError.value = ''
+}
+
+async function handleSave() {
+  const current = reading.value
+  if (!current || saveStatus.value === 'saving' || saveStatus.value === 'saved') return
+  saveStatus.value = 'saving'
+  saveError.value = ''
+  try {
+    await saveThothReading({
+      question: current.question,
+      spreadKey: current.spread.key,
+      // 使用者自己選的問題類型才送；由問題文字判斷的讓後端讀取時重新判斷
+      domain: current.analysis.question.source === 'selected' ? (current.domain ?? undefined) : undefined,
+      // 本命旬照這次抽牌用的（之後改了出生日期也不影響這筆）
+      birthDecan: current.birth?.decan,
+      birthDecanAlt: current.birth?.alt ?? undefined,
+      cards: current.cards.map((entry) => entry.card.id),
+      mode: current.mode,
+      // 抽牌那一刻的星空：紀錄重看時今日旬牌、逆行都還是那時候的
+      at: current.at,
+    })
+    // 存的過程中換了一組牌（重抽、重新開始）：這筆紀錄已經不是畫面上這一組
+    if (reading.value !== current) return
+    saveStatus.value = 'saved'
+  } catch (error) {
+    if (reading.value !== current) return
+    saveError.value = error instanceof Error ? error.message : '保存失敗，請稍後再試一次'
+    saveStatus.value = 'error'
   }
 }
 
@@ -255,6 +298,9 @@ onMounted(bootstrap)
               :guide="guide"
               :meanings-loading="meaningsLoading"
               :meanings-error="meaningsError"
+              :save-status="saveStatus"
+              :save-error="saveError"
+              @save-reading="handleSave"
               @restart="restart"
               @redraw="redraw"
             />
