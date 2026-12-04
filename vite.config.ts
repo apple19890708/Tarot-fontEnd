@@ -25,9 +25,10 @@ export default defineConfig(({ command }) => ({
       '/api': process.env.API_PROXY_TARGET || 'http://localhost:4000',
       // 牌卡圖片由後端的 /cards 靜態提供
       '/cards': process.env.API_PROXY_TARGET || 'http://localhost:4000',
-      // 雷諾曼牌面（v27）由後端的 /lenormand 靜態提供。前端也有 /lenormand 這個頁面，
-      // 所以只轉 /lenormand/ 底下的檔案（^ 開頭是正規表示式），重新整理 /lenormand 頁面時才不會被轉去後端
-      '^/lenormand/.+': process.env.API_PROXY_TARGET || 'http://localhost:4000',
+      // 雷諾曼（v27）、托特（v30）的牌面由後端的 /lenormand、/thoth 靜態提供（一層 .svg）。前端也有 /lenormand、
+      // /lenormand/records、/thoth、/thoth/records 這些頁面，所以只轉 .svg 檔（^ 開頭是正規表示式），
+      // 開發時重新整理這些頁面才不會被轉去後端（原本的 ^/lenormand/.+ 會把 /lenormand/records 也轉走）
+      '^/(lenormand|thoth)/[^/]+\\.svg$': process.env.API_PROXY_TARGET || 'http://localhost:4000',
     },
   },
 }))
