@@ -144,6 +144,8 @@ const usageGroups = computed(() => {
         ...(usage.ai.lenormandToday !== undefined
           ? [{ label: '雷諾曼 AI 解讀', value: quota(usage.ai.lenormandToday, usage.ai.lenormandLimit ?? null) }]
           : []),
+        // 托特 AI 解讀（v30）舊版後端沒有，沒有就不顯示
+        ...(usage.ai.thothToday !== undefined ? [{ label: '托特 AI 解讀', value: quota(usage.ai.thothToday, usage.ai.thothLimit ?? null) }] : []),
         { label: '個股深度分析', value: quota(usage.ai.stockToday, usage.ai.stockLimit) },
         { label: '財經新聞分析', value: quota(usage.ai.newsToday, usage.ai.newsLimit) },
         { label: '個股分析紀錄', value: num(usage.ai.stockAnalyses) },

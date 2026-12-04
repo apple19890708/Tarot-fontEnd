@@ -5,10 +5,11 @@
 // - 單張牌陣旁邊並列今日旬牌（companion，不是抽的）
 // - 牌義、對應、對照資料都來自 /cards（api.ts 快取）；抽牌回應只有精簡的牌與分析
 // - 保存紀錄（階段 7）：結果預設不留存，按「保存紀錄」才存進托特紀錄；紀錄頁、日記頁用 hide-flow-actions 隱藏這排按鈕
-// - AI 解讀是階段 8
+// - AI 解讀（階段 8）：共用的 DeckNarration，放在生命之樹與黃道輪之後、組合分析之前（和雷諾曼一樣是牌義之後、分析之前）
 import { computed, ref } from 'vue'
 
 import CardZoomDialog from '../CardZoomDialog.vue'
+import DeckNarration from '../DeckNarration.vue'
 import SkeletonBlock from '../SkeletonBlock.vue'
 import SpreadLayout from '../SpreadLayout.vue'
 import DignityStrip from './DignityStrip.vue'
@@ -25,6 +26,7 @@ import type {
   SpreadShape,
   ThothAstrologyGuide,
   ThothCard,
+  NarrationStatus,
   SaveStatus,
   ThothReadingCardRef,
   ThothReadingResponse,
@@ -50,11 +52,18 @@ const props = defineProps<{
   saveError?: string
   // 紀錄頁、日記頁：不顯示保存、重抽、重新開始
   hideFlowActions?: boolean
+  // AI 解讀（階段 8）：沒給就不顯示 AI 區；readOnly＝只看（日記頁）
+  narration?: { status: NarrationStatus; text: string; error: string; saved: boolean | null; isRecord: boolean; readOnly?: boolean }
 }>()
 
-const emit = defineEmits<{ restart: []; redraw: []; saveReading: [] }>()
+const emit = defineEmits<{ restart: []; redraw: []; saveReading: []; requestNarration: []; stopNarration: [] }>()
 
-const saveLabel = computed(() => (props.saveStatus === 'saving' ? '保存中…' : props.saveStatus === 'saved' ? '已保存' : '保存紀錄'))
+const narrating = computed(() => props.narration?.status === 'loading' || props.narration?.status === 'streaming')
+// 解讀寫到一半按了保存：等寫完（或停止）再存，按鈕先說明在等什麼
+const saveLabel = computed(() => {
+  if (props.saveStatus === 'saving') return narrating.value ? '解讀寫完後保存…' : '保存中…'
+  return props.saveStatus === 'saved' ? '已保存' : '保存紀錄'
+})
 
 const analysis = computed(() => props.reading.analysis)
 const sections = computed(() => props.reading.text?.sections ?? [])
@@ -297,6 +306,19 @@ function openSkyCard(slug: string) {
         <SkeletonBlock class="aspect-square w-full rounded-none" />
       </div>
     </section>
+
+    <DeckNarration
+      v-if="narration"
+      record-name="托特紀錄"
+      :status="narration.status"
+      :text="narration.text"
+      :error="narration.error"
+      :saved="narration.saved"
+      :is-record="narration.isRecord"
+      :read-only="narration.readOnly"
+      @request="emit('requestNarration')"
+      @stop="emit('stopNarration')"
+    />
 
     <ThothAnalysisPanel :analysis="analysis" :sections="sections" />
 

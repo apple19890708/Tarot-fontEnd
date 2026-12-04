@@ -5,7 +5,8 @@
 // - 沒有正逆位；選牌器分大牌與四個花色；生命之樹牌背
 // - 結果頁（ThothResult）：今日星空、排列圖、元素關係、逐張牌義、生命之樹與黃道輪、組合分析
 // - 生命之樹、黃道十二宮牌陣（階段 6）照格子輸入實體牌；黃道十二宮中間那塊放今日星空與本命旬
-// - 保存紀錄（階段 7）：只送輸入與抽牌時間 at，分析由後端讀取時重算；AI 解讀是階段 8
+// - 保存紀錄（階段 7）：只送輸入與抽牌時間 at，分析由後端讀取時重算
+// - AI 解讀（階段 8）：useThothNarration；完整寫完就連同解讀自動保存，已保存的由後端存回那一筆（和雷諾曼一樣）
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import StepDraw from '../components/StepDraw.vue'
@@ -19,6 +20,7 @@ import { useSceneSync } from '../lib/sceneBus'
 import { THOTH_DOMAIN_OPTIONS, toThothDrawCard } from '../lib/thoth/labels'
 import { birthDecanPayload } from '../lib/thoth/zodiac'
 import { READING_STEPS as STEPS, useReadingFlow } from '../lib/useReadingFlow'
+import { useThothNarration } from '../lib/useThothNarration'
 import type {
   DrawMode,
   SaveStatus,
@@ -70,10 +72,12 @@ const flow = useReadingFlow<ThothSpread, ThothDrawCard, ThothReadingResponse>({
   },
   onResult: () => {
     resetSave()
+    narration.reset(true)
     void loadMeanings()
   },
   onReset: () => {
     resetSave()
+    narration.reset(false)
   },
 })
 
@@ -144,21 +148,58 @@ async function loadMeanings() {
 }
 
 // ---- 保存紀錄（階段 7，計畫書 3-16）----
+// 只存輸入（牌號、問題、牌陣、本命旬、抽牌時間）與完整寫完的 AI 解讀
 const saveStatus = ref<SaveStatus>('idle')
 const saveError = ref('')
+// 保存成功後的紀錄 id：之後的 AI 解讀帶上它，後端寫完會存回這一筆
+const savedId = ref('')
+// 解讀寫到一半時按了保存：等解讀結束再存
+let pendingSave = false
 
 function resetSave() {
   saveStatus.value = 'idle'
   saveError.value = ''
+  savedId.value = ''
+  pendingSave = false
 }
 
-async function handleSave() {
+// ---- AI 解讀（階段 8，計畫書 3-17）----
+const narration = useThothNarration({
+  reading,
+  readingId: savedId,
+  onDone: (result) => {
+    // 開始時就是紀錄：後端已經存回那一筆（沒存成時 saved 是 false，AI 區會說明）
+    if (result.readingIdAtStart) return
+    // 還沒保存（或寫到一半按了保存）：照塔羅、雷諾曼，完整寫完就自動連同解讀保存
+    if (saveStatus.value !== 'saved') void performSave()
+  },
+})
+const narrating = computed(() => narration.status.value === 'loading' || narration.status.value === 'streaming')
+// 寫到一半按了保存，結果停止或失敗：只存牌
+watch(narration.status, (status) => {
+  if (pendingSave && (status === 'stopped' || status === 'error')) void performSave()
+})
+
+function handleSave() {
+  if (!reading.value || saveStatus.value === 'saving' || saveStatus.value === 'saved') return
+  saveError.value = ''
+  if (narrating.value) {
+    pendingSave = true
+    saveStatus.value = 'saving'
+    return
+  }
+  void performSave()
+}
+
+async function performSave() {
   const current = reading.value
-  if (!current || saveStatus.value === 'saving' || saveStatus.value === 'saved') return
+  if (!current) return
+  pendingSave = false
   saveStatus.value = 'saving'
   saveError.value = ''
+  const includeNarration = narration.status.value === 'done' && Boolean(narration.text.value)
   try {
-    await saveThothReading({
+    const { id } = await saveThothReading({
       question: current.question,
       spreadKey: current.spread.key,
       // 使用者自己選的問題類型才送；由問題文字判斷的讓後端讀取時重新判斷
@@ -170,10 +211,13 @@ async function handleSave() {
       mode: current.mode,
       // 抽牌那一刻的星空：紀錄重看時今日旬牌、逆行都還是那時候的
       at: current.at,
+      narration: includeNarration ? { text: narration.text.value, model: narration.model.value || undefined } : undefined,
     })
     // 存的過程中換了一組牌（重抽、重新開始）：這筆紀錄已經不是畫面上這一組
     if (reading.value !== current) return
+    savedId.value = id
     saveStatus.value = 'saved'
+    if (includeNarration) narration.saved.value = true
   } catch (error) {
     if (reading.value !== current) return
     saveError.value = error instanceof Error ? error.message : '保存失敗，請稍後再試一次'
@@ -300,7 +344,16 @@ onMounted(bootstrap)
               :meanings-error="meaningsError"
               :save-status="saveStatus"
               :save-error="saveError"
+              :narration="{
+                status: narration.status.value,
+                text: narration.text.value,
+                error: narration.error.value,
+                saved: narration.saved.value,
+                isRecord: Boolean(savedId),
+              }"
               @save-reading="handleSave"
+              @request-narration="narration.request"
+              @stop-narration="narration.stop"
               @restart="restart"
               @redraw="redraw"
             />

@@ -485,6 +485,8 @@ export interface ThothSaveRequest extends ThothReadingRequest {
   mode?: 'draw' | 'manual'
   // 抽牌回應的 at 原樣送回（7 天內）：紀錄的今日星空依它重算
   at?: string
+  // 先解讀、後保存（階段 8，3-17）：完整寫完的 AI 解讀一起存；checks 由後端算
+  narration?: { text: string; model?: string }
 }
 
 export interface ThothSaveResponse {
@@ -518,5 +520,23 @@ export interface ThothReadingsResponse {
 export interface ThothReadingDetail extends ThothReadingResponse {
   id: string
   createdAt: string
-  narration: { text: string; model?: string; createdAt?: string } | null
+  narration: { text: string; model?: string; createdAt?: string; checks?: ThothNarrationCheck[] } | null
 }
+
+// ---- 托特 AI 解讀（階段 8，計畫書 3-17）----
+// 寫完的程式檢查（只給前端參考，不擋顯示）：寫了正逆位、用了偉特的牌名或階級、沒提到今日旬牌
+export type ThothNarrationCheck = 'orientation' | 'waiteNames' | 'noDecanCard'
+
+export interface ThothNarrateRequest extends ThothReadingRequest {
+  cards: number[]
+  // 畫面上那次的抽牌時間（抽牌回應或紀錄詳情的 at），AI 讀的就是那片星空；帶 readingId 時必送
+  at?: string
+  // 已保存的紀錄：完整產生後後端把解讀存回那一筆（問題、牌陣、牌、類型、本命旬、星空都一致才存）
+  readingId?: string
+}
+
+// NDJSON 串流的事件（ping 由 ndjsonEvents 吃掉）
+export type ThothNarrationEvent =
+  | { type: 'delta'; text: string }
+  | { type: 'done'; model: string; saved?: boolean | null; checks?: ThothNarrationCheck[] }
+  | { type: 'error'; message: string }

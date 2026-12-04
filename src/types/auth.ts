@@ -94,6 +94,9 @@ export interface AdminUserDetail {
       // 雷諾曼 AI 解讀（v27 3-14，每天 30 次、和塔羅分開計；admin 的上限是 null）；舊版後端沒有
       lenormandToday?: number | null
       lenormandLimit?: number | null
+      // 托特 AI 解讀（v30 3-17，每天 30 次、和塔羅、雷諾曼分開計；admin 的上限是 null）；舊版後端沒有
+      thothToday?: number | null
+      thothLimit?: number | null
       stockAnalyses: number | null
       newsAnalyses: number | null
     }

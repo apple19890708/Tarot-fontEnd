@@ -1,18 +1,19 @@
 <script setup lang="ts">
-// 雷諾曼的 AI 解讀區（v27 階段 7）：樣子與狀態照塔羅結果頁的 AI 區（StepResult）。
+// 雷諾曼、托特的 AI 解讀區（v27 階段 7 的 LenormandNarration，v30 階段 8 托特也用）：樣子與狀態照塔羅結果頁的 AI 區（StepResult）。
+// 兩套牌只差在紀錄叫什麼（recordName）。
 // - ready：說明＋「請 AI 解讀這組牌」；沒有 AI 權限時改成「AI 解讀尚未開通」的提示，不給按了沒用的按鈕
 // - loading／streaming：骨架、陸續出現的文字、停止按鈕
 // - done：可以重新產生（已是紀錄時，新的那篇會取代紀錄裡的）
 // - stopped／error：保留寫出的部分，顯示原因（429 次數用完、403 沒開通…都是後端的訊息）與再試一次
-// 雷諾曼頁本來就要雷諾曼權限才進得來，所以這裡只看 AI 權限；真正的放行在後端。
+// 能進到結果頁就能看牌（雷諾曼要雷諾曼權限、托特只要登入），所以這裡只看 AI 權限；真正的放行在後端。
 // 大藍圖的解讀比較長：文字只往下長，上面的內容不動；不自動捲動，使用者讀到哪就停在哪
 import { computed, ref, watch } from 'vue'
 
-import PixelChevron from '../PixelChevron.vue'
-import SkeletonBlock from '../SkeletonBlock.vue'
-import { AI_TABLE_CLASS, renderAiMarkdown } from '../../lib/aiMarkdown'
-import { canUseAi } from '../../lib/auth'
-import type { NarrationStatus } from '../../types'
+import PixelChevron from './PixelChevron.vue'
+import SkeletonBlock from './SkeletonBlock.vue'
+import { AI_TABLE_CLASS, renderAiMarkdown } from '../lib/aiMarkdown'
+import { canUseAi } from '../lib/auth'
+import type { NarrationStatus } from '../types'
 
 const props = defineProps<{
   status: NarrationStatus
@@ -24,6 +25,8 @@ const props = defineProps<{
   isRecord: boolean
   // 日記頁：只看，不能產生
   readOnly?: boolean
+  // 存進哪裡（「雷諾曼紀錄」「托特紀錄」）
+  recordName: string
 }>()
 
 const emit = defineEmits<{ request: []; stop: [] }>()
@@ -67,7 +70,7 @@ watch(
     <div v-if="status === 'ready'" class="mt-4 space-y-4">
       <p class="text-body text-ink-muted">
         想要更完整的白話解讀嗎？AI 會把這組牌串成一句一句的話，說明這件事接下來會怎麼發展。文字會陸續出現，隨時可以停止；{{
-          isRecord ? '完整寫完會存進這筆紀錄。' : '完整寫完會自動存進「雷諾曼紀錄」。'
+          isRecord ? '完整寫完會存進這筆紀錄。' : `完整寫完會自動存進「${recordName}」。`
         }}
       </p>
       <button

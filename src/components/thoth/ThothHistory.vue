@@ -2,7 +2,8 @@
 // 托特紀錄（v30 階段 7，計畫書 3-16）：HistoryView 的 thoth 分頁（/thoth/records）。
 // 排法和雷諾曼紀錄（LenormandHistory）一樣：左欄共用的清單外框＋索引標籤，右欄和紙菜單裡放這筆的結果。
 // 結果用占卜頁同一個 ThothResult，分析每次打開都由後端依存下的牌號重算；今日星空用存下的抽牌時間，隔天打開還是那一刻的。
-// 選中的那一筆放在網址（?id=），重新整理、從月曆點進來都是同一筆。AI 解讀是階段 8，這一版只有結果、日記、刪除
+// 選中的那一筆放在網址（?id=），重新整理、從月曆點進來都是同一筆。
+// AI 解讀（階段 8）：存下來的那篇直接顯示；沒有的可以在這裡補做，帶著這筆的 id 與 at，後端寫完會存回來（重新產生會取代舊的）
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -21,6 +22,7 @@ import {
 } from '../../lib/api'
 import { confirmDialog } from '../../lib/confirm'
 import { smoothScrollTo } from '../../lib/motion'
+import { useThothNarration } from '../../lib/useThothNarration'
 import type { ThothAstrologyGuide, ThothCard, ThothReadingDetail, ThothReadingSummary, ThothSpread, ThothTreeGuide } from '../../types'
 
 const route = useRoute()
@@ -97,13 +99,27 @@ async function loadList() {
   }
 }
 
-// 刪除的狀態要在 loadDetail 之前宣告：下面的 watch 是 immediate，網址帶著 id 時建立元件當下就會呼叫 loadDetail
+// 刪除的狀態與 AI 解讀要在 loadDetail 之前宣告：下面的 watch 是 immediate，網址帶著 id 時建立元件當下就會呼叫 loadDetail
 const deletingId = ref('')
 const deleteError = ref('')
+
+// 問題類型、本命旬、星空都照詳情送：詳情是由這筆存下的內容重算的，送出去自然和紀錄一致
+const narration = useThothNarration({
+  reading: detail,
+  readingId: computed(() => detail.value?.id ?? ''),
+  onDone: (result) => {
+    // 存回這筆了：清單上補「AI」標記
+    if (result.saved) {
+      const item = list.value.find((entry) => entry.id === result.readingIdAtStart)
+      if (item) item.hasNarration = true
+    }
+  },
+})
 
 let detailRequestId = 0
 async function loadDetail(id: string) {
   const requestId = (detailRequestId += 1)
+  narration.reset(false)
   detail.value = null
   detailError.value = ''
   deleteError.value = ''
@@ -112,6 +128,8 @@ async function loadDetail(id: string) {
     const result = await fetchThothReadingDetail(id)
     if (requestId !== detailRequestId) return
     detail.value = result
+    if (result.narration?.text) narration.restore(result.narration)
+    else narration.reset(true)
   } catch (error) {
     if (requestId !== detailRequestId || error instanceof UnauthorizedError) return
     detailError.value = error instanceof Error ? error.message : '找不到這筆紀錄。'
@@ -293,7 +311,16 @@ onMounted(() => {
             :guide="guide"
             :meanings-loading="meaningsLoading"
             :meanings-error="meaningsError"
+            :narration="{
+              status: narration.status.value,
+              text: narration.text.value,
+              error: narration.error.value,
+              saved: narration.saved.value,
+              isRecord: true,
+            }"
             hide-flow-actions
+            @request-narration="narration.request"
+            @stop-narration="narration.stop"
           />
         </template>
 

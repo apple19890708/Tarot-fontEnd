@@ -7,8 +7,8 @@ import { computed } from 'vue'
 
 import GrandTableau from './GrandTableau.vue'
 import LenormandAnalysisPanel from './LenormandAnalysisPanel.vue'
-import LenormandNarration from './LenormandNarration.vue'
 import LenormandSuitPanel from './LenormandSuitPanel.vue'
+import DeckNarration from '../DeckNarration.vue'
 import SkeletonBlock from '../SkeletonBlock.vue'
 import SpreadLayout from '../SpreadLayout.vue'
 import { cardImageUrl } from '../../lib/cardStyle'
@@ -222,8 +222,9 @@ function isRedSuit(index: number) {
     </div>
 
     <!-- AI 解讀：放在牌義（或大藍圖）之後、組合分析之前，和塔羅結果頁同一個順序 -->
-    <LenormandNarration
+    <DeckNarration
       v-if="narration"
+      record-name="雷諾曼紀錄"
       :status="narration.status"
       :text="narration.text"
       :error="narration.error"

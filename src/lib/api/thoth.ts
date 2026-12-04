@@ -1,6 +1,9 @@
-// 托特塔羅（v30）：牌庫、牌陣、今日星空、抽牌、紀錄（階段 7）。AI 解讀在後端階段 8 定案後補上
+// 托特塔羅（v30）：牌庫、牌陣、今日星空、抽牌、紀錄（階段 7）、AI 解讀（階段 8）
 import type {
   ThothCardsResponse,
+  ThothNarrateRequest,
+  ThothNarrationCheck,
+  ThothNarrationEvent,
   ThothReadingDetail,
   ThothReadingRequest,
   ThothReadingResponse,
@@ -12,7 +15,7 @@ import type {
 } from '../../types'
 import { alignSkyTime } from '../thoth/sky'
 
-import { request } from './client'
+import { postStream, request } from './client'
 
 // ===== 托特（v30，計畫書 3-13）=====
 // 整組 /api/thoth 只要登入（D2），未登入或停用帳號 401。
@@ -81,4 +84,20 @@ export function fetchThothReadingDetail(id: string) {
 // 連同這筆的日記一起刪
 export function deleteThothReading(id: string) {
   return request<{ deleted: boolean }>(`/api/thoth/readings/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+// AI 解讀（3-17）：要 AI 權限。NDJSON 串流，和雷諾曼的 streamLenormandNarration 同一套
+// （不走 request()，Authorization 自己帶；心跳判斷斷線在 ndjsonEvents）。
+// 開始前的錯誤（沒權限 403、另一個解讀在跑 409、今天次數用完 429…）丟出後端給的訊息
+export async function streamThothNarration(
+  payload: ThothNarrateRequest,
+  options: { signal: AbortSignal; onDelta: (text: string) => void },
+): Promise<{ model: string; saved: boolean | null; checks: ThothNarrationCheck[] }> {
+  const done = await postStream<ThothNarrationEvent>('/api/thoth/readings/narrate', payload, {
+    signal: options.signal,
+    label: 'AI 解讀',
+    unauthorizedMessage: '請先登入後再使用 AI 解讀。',
+    onEvent: (event) => options.onDelta(event.text),
+  })
+  return { model: done.model, saved: done.saved ?? null, checks: done.checks ?? [] }
 }

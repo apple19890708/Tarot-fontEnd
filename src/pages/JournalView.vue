@@ -436,6 +436,11 @@ const segmentClass = (on: boolean) => (on ? 'relative z-[1] border-ink-soft/70 b
           :guide="thothGuide"
           :meanings-loading="false"
           :meanings-error="thothMeaningsError"
+          :narration="
+            thoth.narration?.text
+              ? { status: 'done', text: thoth.narration.text, error: '', saved: null, isRecord: true, readOnly: true }
+              : undefined
+          "
           hide-flow-actions
         />
 
