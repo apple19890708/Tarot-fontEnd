@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { lenormandCardGroups, tarotCardGroups } from './cardGroups'
-import type { CardSummary, LenormandDrawCard } from '../types'
+import { lenormandCardGroups, tarotCardGroups, thothCardGroups, thothCardLabel } from './cardGroups'
+import type { CardSummary, LenormandDrawCard, ThothDrawCard } from '../types'
 
 const tarot = (patch: Partial<CardSummary>): CardSummary => ({
   id: patch.nameZh ?? 'x',
@@ -63,5 +63,46 @@ describe('lenormandCardGroups', () => {
     const groups = lenormandCardGroups(cards, 'ship')
     expect(groups.map((group) => group.key)).toEqual(['traditional'])
     expect(lenormandCardGroups(cards, '月').map((group) => group.key)).toEqual(['extended'])
+  })
+})
+
+const thoth = (number: number, nameZh: string, patch: Partial<ThothDrawCard> = {}): ThothDrawCard => ({
+  id: String(number),
+  number,
+  nameZh,
+  nameEn: nameZh,
+  image: '',
+  arcana: 'major',
+  suit: null,
+  rank: null,
+  ...patch,
+})
+
+describe('thothCardGroups', () => {
+  const cards = [
+    thoth(33, '權杖王子', { arcana: 'minor', suit: 'wands', rank: 'prince' }),
+    thoth(13, '死亡'),
+    thoth(30, '權杖九', { arcana: 'minor', suit: 'wands', rank: '9' }),
+    thoth(1, '魔法師'),
+    thoth(64, '圓盤王牌', { arcana: 'minor', suit: 'disks', rank: 'ace' }),
+  ]
+
+  it('大牌一組、花色各一組，宮廷牌另起一排', () => {
+    const groups = thothCardGroups(cards, '')
+    expect(groups.map((group) => [group.key, group.rows.map((row) => [row.key, row.cards.map((card) => card.number)])])).toEqual([
+      ['major', [['cards', [1, 13]]]],
+      ['wands', [['cards', [30]], ['courts', [33]]]],
+      ['disks', [['cards', [64]]]],
+    ])
+  })
+
+  it('純數字只找同號的大牌（小牌沒有印編號）', () => {
+    expect(thothCardGroups(cards, '1').flatMap((group) => group.rows.flatMap((row) => row.cards.map((card) => card.number)))).toEqual([1])
+    expect(thothCardGroups(cards, '30')).toEqual([])
+  })
+
+  it('大牌的按鈕帶編號，小牌只寫牌名', () => {
+    expect(thothCardLabel(cards[1]!)).toBe('13 死亡')
+    expect(thothCardLabel(cards[2]!)).toBe('權杖九')
   })
 })

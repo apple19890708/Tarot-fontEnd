@@ -119,6 +119,9 @@ const freeCountOptions = computed(() =>
       </span>
     </div>
 
+    <!-- 各牌組自己的欄位（托特的出生日期，v30 3-11），排在問題類型之後、牌陣之前 -->
+    <slot name="extra" />
+
     <div class="space-y-2">
       <SelectField
         :model-value="spreadKey"

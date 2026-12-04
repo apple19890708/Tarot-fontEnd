@@ -1,5 +1,5 @@
-// 托特塔羅（v30）：牌庫、牌陣、今日星空。抽牌、紀錄、AI 解讀在後端階段 4、7、8 定案後補上
-import type { ThothCardsResponse, ThothSky, ThothSpreadsResponse } from '../../types'
+// 托特塔羅（v30）：牌庫、牌陣、今日星空、抽牌。紀錄、AI 解讀在後端階段 7、8 定案後補上
+import type { ThothCardsResponse, ThothReadingRequest, ThothReadingResponse, ThothSky, ThothSpreadsResponse } from '../../types'
 import { alignSkyTime } from '../thoth/sky'
 
 import { request } from './client'
@@ -28,4 +28,20 @@ export function fetchThothSpreads() {
 export function fetchThothSky(at?: Date) {
   const suffix = at ? `?at=${encodeURIComponent(alignSkyTime(at))}` : ''
   return request<ThothSky>(`/api/thoth/sky${suffix}`)
+}
+
+// 後端洗牌抽牌（3-15）：分析、今日星空都由後端算；錯誤一律 400 { message }（request 會把訊息帶出來）
+export function drawThothReading(payload: ThothReadingRequest) {
+  return request<ThothReadingResponse>('/api/thoth/readings/draw', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+// 扇形挑牌或輸入實體牌：cards 是牌號 0～77，依位置順序
+export function createThothManualReading(payload: ThothReadingRequest & { cards: number[] }) {
+  return request<ThothReadingResponse>('/api/thoth/readings/manual', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
 }

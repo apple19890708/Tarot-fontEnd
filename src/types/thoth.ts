@@ -263,3 +263,191 @@ export interface ThothSpread extends SpreadShape {
 export interface ThothSpreadsResponse {
   spreads: ThothSpread[]
 }
+
+// ---- POST /api/thoth/readings/draw、/manual（3-15，後端階段 4 定稿）----
+// 解讀文字（overview、guidance、text.sections）由後端 formatter 產生，前端照順序顯示；
+// 結構化欄位（analysis）只用來標示、上色、在樹圖與黃道輪上標位置
+
+// 問題類型：不開放股市（3-7）
+export type ThothDomain = 'work' | 'money' | 'love' | 'social' | 'study' | 'decision'
+// 牌義看哪一面（問題類型決定，3-7）
+export type ThothAspect = Exclude<ThothMeaningKey, 'spirit'>
+
+// 抽牌步驟（牌堆、選牌器）用的牌：id 轉成字串才能和塔羅共用抽牌元件，number 是真正的牌號 0～77
+export interface ThothDrawCard {
+  id: string
+  number: number
+  nameZh: string
+  nameEn: string
+  image: string
+  arcana: 'major' | 'minor'
+  suit: ThothSuit | null
+  rank: ThothRank | null
+}
+
+export interface ThothReadingRequest {
+  question: string
+  spreadKey: string
+  domain?: ThothDomain
+  birthDecan?: number
+  birthDecanAlt?: number
+}
+
+// T1 元素尊貴：well 發揮得好、blocked 受阻、mixed 拉扯、mediator 調停、neutral 中性
+export type ThothDignityState = 'well' | 'blocked' | 'mixed' | 'mediator' | 'neutral'
+// 兩張牌元素之間的關係：same 同類、friendly 互助、neutral 中性、contrary 相剋
+export type ThothElementRelation = 'same' | 'friendly' | 'neutral' | 'contrary'
+
+// 抽牌回應裡的精簡牌資料（牌義全文從 /cards 取）
+export interface ThothReadingCardRef {
+  id: number
+  slug: string
+  nameZh: string
+  nameEn: string
+  image: string
+  element: ThothElement | null
+}
+
+export interface ThothReadingCard {
+  index: number
+  position: ThothSpreadPosition
+  card: ThothReadingCardRef
+  // null＝這個位置不判斷（三張的兩側、凱爾特十字只有一個鄰居的位置）
+  dignity: ThothDignityState | null
+}
+
+export interface ThothTextSection {
+  key: string
+  title: string
+  lines: string[]
+}
+
+export type ThothSkyLink =
+  | {
+      type: 'planet'
+      priority: number
+      index: number
+      body: ThothPlanet
+      sign: ThothSign
+      decan: number
+      retrograde: boolean
+      stationary: boolean
+      moonPhase: { key: ThothMoonPhaseKey; zh: string; angle: number } | null
+    }
+  | { type: 'sign'; priority: number; index: number; sign: ThothSign; bodies: ThothPlanet[] }
+  | { type: 'todayDecan'; priority: number; index: number; decan: number }
+  | { type: 'retrograde'; priority: number; index: number; planet: ThothPlanet; via: 'decan' | 'ruler'; sign?: ThothSign }
+  | { type: 'decanTransit'; priority: number; index: number; decan: number; bodies: ThothPlanet[] }
+  | { type: 'court'; priority: number; index: number }
+  | { type: 'quadrant'; priority: number; index: number }
+
+// 3-14 的 sky.sun：太陽所在的旬、範圍內的宮廷牌、象限的王牌與公主
+export type ThothSunInfo = ThothSky['sun']
+
+export interface ThothAnalysis {
+  question: { domain: ThothDomain | null; label: string | null; source: string; aspect: ThothAspect; kinds?: string[] }
+  dignity: {
+    cards: {
+      index: number
+      judged: boolean
+      state: ThothDignityState | null
+      neighbors: ({ index: number; relation: ThothElementRelation } | { companion: true; relation: ThothElementRelation })[]
+    }[]
+    // 牌陣的每一組 relations（凱爾特十字的 kind 是 crossing、depth…）
+    pairs: { from: number; to: number; kind: ThothRelationKind; relation: ThothElementRelation }[]
+    counts: Record<ThothDignityState, number>
+    blocked: number[]
+    companion: { slug: string; id: number } | null
+  }
+  elements: {
+    counts: Record<ThothElement, number>
+    planets: number
+    dominant: ThothElement[]
+    missing: ThothElement[]
+    placements: { index: number; positionElement: ThothElement; cardElement: ThothElement | null; relation: ThothElementRelation }[]
+    inPlace: number[]
+    against: number[]
+  }
+  astrology: {
+    planets: { planet: ThothPlanet; indexes: number[]; majorIndexes: number[] }[]
+    rulerships: { planet: ThothPlanet; planetIndex: number; sign: ThothSign; signIndex: number }[]
+    signs: { sign: ThothSign; indexes: number[] }[]
+    present: { planets: ThothPlanet[]; signs: ThothSign[] }
+  }
+  // 有星座的牌不到 2 張時是 null
+  aspects: {
+    signedCount: number
+    pairs: { a: number; b: number; aspect: ThothAspectKind; tone: ThothAspectTone }[]
+    tones: Record<ThothAspectTone, number>
+    lean: 'support' | 'tension' | null
+    modalities: Record<ThothModality, number>
+    stage: ThothModality | null
+  } | null
+  tree: {
+    minorCount: number
+    sephiroth: { number: number; indexes: number[] }[]
+    pillars: Record<ThothPillar, number>
+    tiers: Record<ThothTier, number>
+    worlds: Record<ThothSuit, number>
+    dominantPillar: ThothPillar | null
+    dominantTier: ThothTier | null
+    dominantWorld: ThothSuit | null
+    paths: { index: number; number: number; from: number; to: number; litEnds: number[]; connected: boolean }[]
+    // 路徑兩端都有小牌的大牌 index
+    connected: number[]
+    chains: { indexes: number[]; sephiroth: number[] }[]
+  }
+  // 沒有宮廷牌時是 null
+  courts: {
+    courts: {
+      index: number
+      rank: ThothRank
+      suit: ThothSuit
+      suitElement: ThothElement
+      rankElement: ThothElement
+      sign: ThothSign | null
+      quadrant: ThothSign | null
+      from: number
+      to: number
+      // span 可能是你自己、quadrant 公主的象限（優先順序最低）
+      birthMatch: 'span' | 'quadrant' | null
+      viaAlt: boolean
+    }[]
+    youIndexes: number[]
+  } | null
+  sky: {
+    at: string
+    todayDecanCard: string
+    retrograde: ThothPlanet[]
+    // 全部的星空連結（黃道輪標示用）；priority 1 的寫進文字，最多 3 項＝primary
+    links: ThothSkyLink[]
+    primary: ThothSkyLink[]
+    primaryOmitted: number
+  }
+  // 沒送本命旬時是 null
+  birth: {
+    main: ThothSunInfo
+    alt: ThothSunInfo | null
+    matches: { kind: 'decan' | 'sign' | 'court' | 'quadrant'; index: number; decan?: number; viaAlt: boolean; priority: number }[]
+  } | null
+}
+
+export interface ThothReadingResponse {
+  deck: 'thoth'
+  mode: 'draw' | 'manual'
+  question: string
+  domain: ThothDomain | null
+  aspect: ThothAspect
+  spread: { key: string; name: string; description: string; cardCount: number; grid?: { cols: number; rows: number } }
+  // 今日星空的時間（10 分鐘一段的開始），階段 7 存紀錄時當 skyAt
+  at: string
+  birth: { decan: number; alt: number | null } | null
+  overview: string
+  guidance: string
+  cards: ThothReadingCard[]
+  // 單張牌陣才有：今日旬牌（不是抽的）
+  companion: { position: ThothSpreadPosition; card: ThothReadingCardRef } | null
+  analysis: ThothAnalysis
+  sky: ThothSky
+  text: { sections: ThothTextSection[] }
+}

@@ -57,11 +57,12 @@ const stationaryLabel = computed(() => props.sky.stationary.map((p) => PLANET_NA
             <span class="text-caption text-ink-muted">今日旬牌</span>
             <button
               type="button"
-              class="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full border border-accent-hue/40 bg-accent-hue/10 px-3 text-button text-accent transition hover:bg-accent-hue/15 active:bg-accent-hue/25"
+              class="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full border border-accent-hue/40 bg-accent-hue/10 px-3 text-button text-accent transition hover:bg-accent-hue/15 active:bg-accent-hue/25 disabled:cursor-wait disabled:opacity-60"
+              :disabled="!decanCard"
               :aria-label="`看今日旬牌${decanCard?.nameZh ?? ''}`"
               @click="emit('openCard', sky.sun.decanCard)"
             >
-              {{ decanCard?.nameZh ?? '查看' }}
+              {{ decanCard?.nameZh ?? '牌義載入中…' }}
               <span v-if="decanCard?.title" class="text-ink-muted">{{ decanCard.title.zh }}</span>
             </button>
           </span>

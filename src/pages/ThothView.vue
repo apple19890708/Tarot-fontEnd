@@ -1,22 +1,154 @@
 <script setup lang="ts">
 // 托特塔羅（v30，計畫書在後端 doc/v30-thoth-tarot-plan.md）。開放給所有登入會員（D2），由路由 meta.auth 擋。
-// 目前是階段 1F 的骨架：入口、牌背、兩張固定的圖（生命之樹、黃道輪）。
-// 占卜流程（問題 → 抽牌 → 結果，用 useReadingFlow）在後端的 /cards、/spreads、draw 定案後接上（階段 5）
-import { onBeforeUnmount } from 'vue'
+// 三步驟流程和塔羅、雷諾曼共用 useReadingFlow；這頁自己的部分：
+// - 問題類型不含股市；多一個「出生日期（可不填）」：只送換算後的旬（birthDecan，交界日多送 birthDecanAlt），日期不送（D6）
+// - 沒有正逆位；選牌器分大牌與四個花色；生命之樹牌背
+// - 結果頁（ThothResult）：今日星空、排列圖、元素關係、逐張牌義、生命之樹與黃道輪、組合分析
+// - 生命之樹、黃道十二宮牌陣是階段 6；保存紀錄是階段 7；AI 解讀是階段 8
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import TreeOfLifeDiagram from '../components/thoth/TreeOfLifeDiagram.vue'
-import ZodiacWheel from '../components/thoth/ZodiacWheel.vue'
+import StepDraw from '../components/StepDraw.vue'
+import StepQuestion from '../components/StepQuestion.vue'
+import ThothBirthField from '../components/thoth/ThothBirthField.vue'
+import ThothResult from '../components/thoth/ThothResult.vue'
+import { createThothManualReading, drawThothReading, fetchThothCards, fetchThothSpreads } from '../lib/api'
+import { thothCardGroups, thothCardLabel } from '../lib/cardGroups'
 import { installPixelCardBack, installThothCardBack } from '../lib/pixelArt'
+import { useSceneSync } from '../lib/sceneBus'
+import { THOTH_DOMAIN_OPTIONS, toThothDrawCard } from '../lib/thoth/labels'
+import { birthDecanPayload } from '../lib/thoth/zodiac'
+import { READING_STEPS as STEPS, useReadingFlow } from '../lib/useReadingFlow'
+import type {
+  DrawMode,
+  ThothAstrologyGuide,
+  ThothCard,
+  ThothDomain,
+  ThothDrawCard,
+  ThothReadingRequest,
+  ThothReadingResponse,
+  ThothSpread,
+  ThothTreeGuide,
+} from '../types'
 
 // 生命之樹牌背：要在子元件畫出牌背之前換好；離開這頁換回塔羅的
 installThothCardBack()
 onBeforeUnmount(installPixelCardBack)
+
+// 階段 6 才開放的牌陣（後端這一版回 400「這個牌陣還沒開放」）
+const HIDDEN_SPREADS = new Set(['tree-of-life', 'zodiac-12'])
+const ALL_DRAW_MODES: DrawMode[] = ['fan', 'auto', 'input']
+
+// ---- 步驟 1 的狀態 ----
+const question = ref('')
+const selectedDomain = ref<ThothDomain | ''>('')
+const birthDate = ref('')
+const rememberBirth = ref(false)
+
+function requestBase(spread: ThothSpread): ThothReadingRequest {
+  return {
+    question: question.value.trim(),
+    spreadKey: spread.key,
+    domain: selectedDomain.value || undefined,
+    ...birthDecanPayload(birthDate.value),
+  }
+}
+
+const flow = useReadingFlow<ThothSpread, ThothDrawCard, ThothReadingResponse>({
+  defaultSpreadKey: 'dignity-3',
+  fetchSpreads: async () => (await fetchThothSpreads()).spreads.filter((spread) => !HIDDEN_SPREADS.has(spread.key)),
+  loadCards: async () => (await fetchThothCards()).cards.map(toThothDrawCard),
+  orientations: false,
+  modesFor: (spread) => spread?.drawModes ?? ALL_DRAW_MODES,
+  drawAuto: (spread) => drawThothReading(requestBase(spread)),
+  drawManual: (source, spread) => {
+    if (!spread) throw new Error('請先選擇牌陣。')
+    return createThothManualReading({ ...requestBase(spread), cards: source.map((card) => card.number) })
+  },
+  onResult: () => {
+    void loadMeanings()
+  },
+})
+
+const {
+  step,
+  spreads,
+  selectedSpreadKey,
+  selectedSpread,
+  targetCount,
+  availableModes,
+  reading,
+  pendingAutoReading,
+  errorMessage,
+  isLoading,
+  isBootstrapping,
+  bootstrap,
+  setDrawMode,
+  goToDraw,
+  handleAutoDraw,
+  onAutoDealDone,
+  handleManualSubmit,
+  restart,
+  redraw,
+  backToQuestion,
+} = flow
+
+const {
+  drawMode,
+  allCards,
+  cardsError,
+  cardSearch,
+  deck,
+  picked,
+  inputCards,
+  customPositions,
+  reorderInputCards,
+  updateCustomPosition,
+  shuffleDeck,
+  pickFromDeck,
+  undoPick,
+  setInputCard,
+  removeInputCard,
+  toggleInputOrientation,
+} = flow.draw
+
+// 背景和塔羅首頁同一套：步驟 2 窗戶變暗、每抽一張劃一顆流星（托特沒有逆位，不會雲遮月）
+useSceneSync(step, flow.draw.sceneDrawn)
+
+// ---- 步驟 3：牌義與對照資料（/cards，api.ts 快取，同一次瀏覽只載一次）----
+const meaningCards = ref<ThothCard[]>([])
+const guide = ref<{ astrology: ThothAstrologyGuide; tree: ThothTreeGuide } | null>(null)
+const meaningsLoading = ref(false)
+const meaningsError = ref('')
+
+async function loadMeanings() {
+  if (meaningCards.value.length || meaningsLoading.value) return
+  meaningsLoading.value = true
+  meaningsError.value = ''
+  try {
+    const { cards, astrology, tree } = await fetchThothCards()
+    meaningCards.value = cards
+    guide.value = { astrology, tree }
+  } catch (error) {
+    meaningsError.value = error instanceof Error ? error.message : '牌義載入失敗，請重新整理再試一次。'
+  } finally {
+    meaningsLoading.value = false
+  }
+}
+
+// 結果頁的排列圖用完整的牌陣定義（位置座標、今日旬牌的位置）
+const resultSpread = computed(() => spreads.value.find((spread) => spread.key === reading.value?.spread.key) ?? null)
+
+watch(selectedSpreadKey, () => {
+  errorMessage.value = ''
+})
+
+onMounted(bootstrap)
 </script>
 
 <template>
   <div class="flex min-h-full flex-col text-ink">
     <div class="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-4 px-0 py-2 sm:gap-6 sm:px-5 md:px-8">
-      <!-- 標題直接疊在背景上（沒有面板當底）：on-scene 讓它白天也用黑夜的顏色 -->
+      <!-- 標題與步驟列直接疊在背景上（沒有面板當底）：on-scene 讓它們白天也用黑夜的顏色 -->
       <header class="on-scene text-center">
         <h1 class="font-pixel text-display text-ink">托特塔羅</h1>
         <p class="mt-1 text-caption text-ink-muted">
@@ -24,18 +156,110 @@ onBeforeUnmount(installPixelCardBack)
         </p>
       </header>
 
-      <section class="flex w-full min-w-0 flex-1 flex-col gap-5 border-2 border-tint/10 bg-surface p-4 shadow-[4px_4px_0_var(--c-shade)] sm:p-6">
-        <p class="text-body text-ink-soft">托特塔羅的占卜流程還在開發中。下面是結果頁會用到的兩張圖，抽到的牌會標在上面。</p>
-        <div class="@container grid min-w-0 grid-cols-1 gap-6 md:grid-cols-2">
-          <div class="min-w-0">
-            <h2 class="mb-2 text-title font-semibold text-ink">生命之樹</h2>
-            <TreeOfLifeDiagram :cards="[]" />
+      <!-- 步驟指示只顯示目前走到哪，不能點。要回到前面一律用「重新開始」 -->
+      <ol class="on-scene flex flex-wrap items-center justify-center gap-1 sm:gap-2" aria-label="占卜步驟">
+        <template v-for="(item, index) in STEPS" :key="item.value">
+          <li
+            class="flex items-center gap-1.5 whitespace-nowrap border-2 px-2.5 py-1 font-pixel text-caption select-none sm:gap-2 sm:px-4 sm:py-1.5"
+            :class="step === item.value ? 'border-accent-hue/50 bg-accent-hue/15 text-accent' : 'border-tint/10 text-ink-muted'"
+            :aria-current="step === item.value ? 'step' : undefined"
+          >
+            <span
+              class="flex h-4 w-4 items-center justify-center sm:h-5 sm:w-5"
+              :class="step === item.value ? 'bg-accent-hue text-on-selected' : 'bg-tint/10 text-ink-muted'"
+            >
+              {{ item.value }}
+            </span>
+            {{ item.label }}
+          </li>
+          <span v-if="index < STEPS.length - 1" aria-hidden="true" class="text-ink-muted">—</span>
+        </template>
+      </ol>
+
+      <!-- 步驟 1 內容不多，收窄並置中；輸入實體牌與結果頁用整個寬度 -->
+      <section
+        class="flex w-full min-w-0 flex-1 flex-col border-2 border-tint/10 bg-surface p-4 shadow-[4px_4px_0_var(--c-shade)] sm:p-6"
+        :class="step === 3 || (step === 2 && drawMode === 'input') ? '' : 'mx-auto max-w-2xl'"
+      >
+        <Transition
+          mode="out-in"
+          enter-active-class="transition duration-300 [transition-timing-function:steps(4)] motion-reduce:transition-none"
+          enter-from-class="opacity-0 translate-y-2"
+          enter-to-class="opacity-100 translate-y-0"
+          leave-active-class="transition duration-200 [transition-timing-function:steps(4)] motion-reduce:transition-none"
+          leave-from-class="opacity-100 translate-y-0"
+          leave-to-class="opacity-0 -translate-y-2"
+        >
+          <div :key="step" class="flex flex-1 flex-col">
+            <StepQuestion
+              v-if="step === 1"
+              v-model:question="question"
+              v-model:domain="selectedDomain"
+              v-model:spread-key="selectedSpreadKey"
+              :spreads="spreads"
+              :disabled="isBootstrapping || spreads.length === 0"
+              :domain-options="THOTH_DOMAIN_OPTIONS"
+              domain-hint="問題類型決定牌義看哪一面（感情、事業、財務、人際）；留著自動判斷則由問題文字推測。"
+              :allow-free-spread="false"
+              @next="goToDraw"
+            >
+              <template #extra>
+                <ThothBirthField v-model="birthDate" v-model:remember="rememberBirth" />
+              </template>
+            </StepQuestion>
+
+            <StepDraw
+              v-else-if="step === 2"
+              :mode="drawMode"
+              :spread="selectedSpread"
+              :target-count="targetCount"
+              :deck="deck"
+              :picked="picked"
+              :all-cards="allCards"
+              :input-cards="inputCards"
+              :card-search="cardSearch"
+              :cards-error="cardsError"
+              :custom-positions="customPositions"
+              :auto-result="pendingAutoReading"
+              :is-loading="isLoading"
+              :group-cards="thothCardGroups"
+              :card-label="thothCardLabel"
+              search-placeholder="搜尋牌名，或輸入大牌編號…"
+              :orientations="false"
+              :modes="availableModes"
+              @update:mode="setDrawMode"
+              @update:card-search="cardSearch = $event"
+              @back="backToQuestion"
+              @auto-draw="handleAutoDraw"
+              @auto-deal-done="onAutoDealDone"
+              @reshuffle="shuffleDeck"
+              @pick="pickFromDeck"
+              @undo-pick="undoPick"
+              @set-input-card="setInputCard"
+              @remove-input-card="removeInputCard"
+              @toggle-input-orientation="toggleInputOrientation"
+              @update-custom-position="updateCustomPosition"
+              @reorder-input-cards="reorderInputCards"
+              @submit="handleManualSubmit"
+            />
+
+            <ThothResult
+              v-else-if="reading"
+              :reading="reading"
+              :spread="resultSpread"
+              :cards="meaningCards"
+              :guide="guide"
+              :meanings-loading="meaningsLoading"
+              :meanings-error="meaningsError"
+              @restart="restart"
+              @redraw="redraw"
+            />
           </div>
-          <div class="min-w-0">
-            <h2 class="mb-2 text-title font-semibold text-ink">黃道輪</h2>
-            <ZodiacWheel :cards="[]" />
-          </div>
-        </div>
+        </Transition>
+
+        <p v-if="errorMessage" class="mt-4 border-2 border-danger-hue/20 bg-danger-hue/10 px-4 py-3 text-body text-danger">
+          {{ errorMessage }}
+        </p>
       </section>
     </div>
   </div>
