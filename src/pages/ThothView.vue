@@ -4,7 +4,8 @@
 // - 問題類型不含股市；多一個「出生日期（可不填）」：只送換算後的旬（birthDecan，交界日多送 birthDecanAlt），日期不送（D6）
 // - 沒有正逆位；選牌器分大牌與四個花色；生命之樹牌背
 // - 結果頁（ThothResult）：今日星空、排列圖、元素關係、逐張牌義、生命之樹與黃道輪、組合分析
-// - 生命之樹、黃道十二宮牌陣是階段 6；保存紀錄是階段 7；AI 解讀是階段 8
+// - 生命之樹、黃道十二宮牌陣（階段 6）照格子輸入實體牌；黃道十二宮中間那塊放今日星空與本命旬
+// - 保存紀錄是階段 7；AI 解讀是階段 8
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import StepDraw from '../components/StepDraw.vue'
@@ -34,8 +35,10 @@ import type {
 installThothCardBack()
 onBeforeUnmount(installPixelCardBack)
 
-// 階段 6 才開放的牌陣（後端這一版回 400「這個牌陣還沒開放」）
-const HIDDEN_SPREADS = new Set(['tree-of-life', 'zodiac-12'])
+// 還不能用的牌陣放這裡（後端回 400「這個牌陣還沒開放」）；階段 6 起六種全部開放
+const HIDDEN_SPREADS = new Set<string>()
+// 照牌陣格子輸入實體牌的牌陣：生命之樹一格一個質點、黃道十二宮一格一個宮位
+const GRID_INPUT_SPREADS = new Set(['tree-of-life', 'zodiac-12'])
 const ALL_DRAW_MODES: DrawMode[] = ['fan', 'auto', 'input']
 
 // ---- 步驟 1 的狀態 ----
@@ -227,6 +230,7 @@ onMounted(bootstrap)
               search-placeholder="搜尋牌名，或輸入大牌編號…"
               :orientations="false"
               :modes="availableModes"
+              :input-grid="GRID_INPUT_SPREADS.has(selectedSpreadKey)"
               @update:mode="setDrawMode"
               @update:card-search="cardSearch = $event"
               @back="backToQuestion"

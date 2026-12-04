@@ -243,17 +243,25 @@ export interface ThothCardsResponse {
 }
 
 // ---- GET /api/thoth/spreads（3-13）----
-// dignity：相鄰兩張比元素尊貴；凱爾特十字沿用塔羅的 crossing、depth、contrast、projection、arc
-export type ThothRelationKind = 'dignity' | RelationKind
+// dignity：相鄰兩張比元素尊貴；凱爾特十字沿用塔羅的 crossing、depth、contrast、projection、arc；
+// 生命之樹牌陣是 path（樹上有路徑相連的兩個質點），黃道十二宮牌陣的對宮是 opposition（階段 6）
+export type ThothRelationKind = 'dignity' | 'path' | 'opposition' | RelationKind
 
 export interface ThothSpreadPosition extends SpreadPosition {
   // 四元素十字的四臂：這個位置代表的元素（規則 T2 看「得位」）
   element?: ThothElement
+  // 生命之樹牌陣：這一格是第幾個質點（1～10）
+  sephirah?: number
+  // 黃道十二宮牌陣：第幾宮與它的自然星座（第 1 宮牡羊…第 12 宮雙魚）
+  house?: number
+  sign?: ThothSign
 }
 
 export interface ThothSpread extends SpreadShape {
   positions: ThothSpreadPosition[]
-  relations?: { from: number; to: number; kind: ThothRelationKind }[]
+  // path：生命之樹牌陣的路徑編號
+  relations?: { from: number; to: number; kind: ThothRelationKind; path?: number }[]
+  // centerPanel（黃道十二宮中間的今日星空與本命旬）在 SpreadShape
   // 單張牌陣旁邊的今日旬牌：不是抽的，由抽牌回應帶回
   companion?: { key: string; label: string; prompt: string; layout?: PositionLayout }
   // 可用的抽牌方式；沒有這個欄位時三種都給（黃道十二宮只有自動與輸入，3-6）
@@ -344,6 +352,22 @@ export type ThothSkyLink =
 // 3-14 的 sky.sun：太陽所在的旬、範圍內的宮廷牌、象限的王牌與公主
 export type ThothSunInfo = ThothSky['sun']
 
+// T9 牌陣專屬（階段 6）：生命之樹牌陣的回到本位（home）與路過（passing）；
+// 黃道十二宮的入廟（home）、守護（ruler）、對宮（opposite）；凱爾特十字的 7 組關係（每組附元素尊貴）
+export type ThothSpreadAnalysis =
+  | {
+      kind: 'tree-of-life'
+      home: { index: number; sephirah: number; via: 'sephirah' | 'planet' }[]
+      passing: { index: number; sephirah: number; path: number; otherEnd: number }[]
+    }
+  | {
+      kind: 'zodiac-12'
+      home: { index: number; house: number; sign: ThothSign }[]
+      ruler: { index: number; house: number; planet: ThothPlanet; sign: ThothSign }[]
+      opposite: { index: number; house: number; sign: ThothSign }[]
+    }
+  | { kind: 'celtic-cross'; pairs: { from: number; to: number; kind: ThothRelationKind; relation?: ThothElementRelation }[] }
+
 export interface ThothAnalysis {
   question: { domain: ThothDomain | null; label: string | null; source: string; aspect: ThothAspect; kinds?: string[] }
   dignity: {
@@ -424,6 +448,8 @@ export interface ThothAnalysis {
     primary: ThothSkyLink[]
     primaryOmitted: number
   }
+  // T9 牌陣專屬；單張、三張、四元素十字是 null。舊版後端沒有這個欄位
+  spread?: ThothSpreadAnalysis | null
   // 沒送本命旬時是 null
   birth: {
     main: ThothSunInfo

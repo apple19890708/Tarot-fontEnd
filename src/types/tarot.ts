@@ -47,6 +47,14 @@ export interface SpreadShape {
   description: string
   positions: SpreadPosition[]
   grid?: { cols: number; rows: number }
+  // 中間跨格、不放牌的一塊（托特黃道十二宮的「今日星空與本命旬」，v30 階段 6）；只有托特的牌陣有
+  centerPanel?: SpreadCenterPanel
+}
+
+export interface SpreadCenterPanel {
+  key: string
+  label: string
+  layout: { col: number; row: number; colSpan?: number; rowSpan?: number }
 }
 
 export interface Spread extends SpreadShape {

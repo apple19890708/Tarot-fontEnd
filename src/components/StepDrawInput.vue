@@ -160,7 +160,7 @@ const pickerSlot = computed(() => props.slots[pickerIndex.value ?? 0])
 const pickerTitle = computed(() => `${gridInput.value ? '' : `${(pickerIndex.value ?? 0) + 1}. `}${pickerSlot.value?.label ?? ''}`)
 
 // ---- 格子模式（v27 大藍圖）----
-// 牌陣有網格、而且外面要求照格子排時才用；位置座標照牌陣定義，一格就是一個宮位
+// 牌陣有網格、而且外面要求照格子排時才用；位置座標照牌陣定義，一格就是一個位置（大藍圖的宮位、托特生命之樹的質點、黃道十二宮的宮）
 const gridInput = computed(() => Boolean(props.inputGrid && props.spread?.grid))
 const gridColumns = computed(() => props.spread?.grid?.cols ?? 1)
 // 選完自動跳到下一個空格（預設開）
@@ -202,7 +202,7 @@ const cardGroups = computed(() => props.groupCards(props.allCards, props.cardSea
     <!-- check-rules-ignore-next-line 從 StepDraw 原樣搬過來（優化 9 拆檔），樣式沒動，避免塔羅畫面跟著變 -->
     <p class="text-sm text-ink-soft/85">
       已輸入 {{ inputFilled }} / {{ targetCount }} 張。
-      <template v-if="gridInput">照實體牌攤開的樣子，一格一格輸入（一格是一個宮位）；點有牌的格子可以換牌，✕ 清除。</template>
+      <template v-if="gridInput">照實體牌攤開的樣子，一格一格輸入（一格是牌陣的一個位置）；點有牌的格子可以換牌，✕ 清除。</template>
       <template v-else>
         <span class="hidden md:inline">順序即為位置順序，可以拖曳調整。</span>
         <span class="md:hidden">點一下位置就可以挑牌。</span>
@@ -261,7 +261,7 @@ const cardGroups = computed(() => props.groupCards(props.allCards, props.cardSea
           <ul
             class="grid gap-1.5"
             :style="{ gridTemplateColumns: `repeat(${gridColumns}, minmax(5rem, 1fr))` }"
-            aria-label="大藍圖的格子"
+            :aria-label="`${spread?.name ?? '牌陣'}的格子`"
           >
             <li
               v-for="(slot, index) in slots"

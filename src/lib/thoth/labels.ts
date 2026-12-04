@@ -78,6 +78,8 @@ export function relationClass(relation: ThothElementRelation) {
 // 牌陣 relations 的種類（凱爾特十字沿用塔羅 v06 的 7 組關係）
 export const RELATION_KIND_LABELS: Record<ThothRelationKind, string> = {
   dignity: '相鄰',
+  path: '路徑',
+  opposition: '對宮',
   sequence: '前後',
   crossing: '交叉',
   contrast: '對照',

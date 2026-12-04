@@ -53,6 +53,8 @@ const analysis = computed(() => props.reading.analysis)
 const sections = computed(() => props.reading.text?.sections ?? [])
 const cardById = computed(() => new Map(props.cards.map((card) => [card.id, card])))
 const isCeltic = computed(() => props.reading.spread.key === 'celtic-cross')
+// 關係不只是「相鄰」的牌陣：元素關係列每組要標種類（交叉、路徑、對宮…）
+const KIND_SPREADS = new Set(['celtic-cross', 'tree-of-life', 'zodiac-12'])
 
 // 抽到的牌加上單張牌陣的今日旬牌：排列圖、樹圖、黃道輪都一起畫
 type Entry = { key: string; position: ThothSpreadPosition; card: ThothReadingCardRef; index: number | null }
@@ -97,8 +99,30 @@ function tagsOf(entry: Entry) {
   if (analysis.value.courts?.youIndexes.includes(index)) tags.push({ key: 'you', label: '可能是你', class: ACCENT_TAG })
   const birth = analysis.value.birth?.matches.find((match) => match.index === index)
   if (birth) tags.push({ key: 'birth', label: BIRTH_LABELS[birth.kind], class: ACCENT_TAG })
+  tags.push(...spreadTagsOf(index))
   return tags
 }
+
+// T9 牌陣專屬（階段 6）：生命之樹的回到本位、路過；黃道十二宮的入廟、守護、對宮
+const OK_TAG = 'border-ok-hue/40 bg-ok-hue/10 text-ok'
+function spreadTagsOf(index: number) {
+  const spread = analysis.value.spread
+  const tags: { key: string; label: string; class: string }[] = []
+  if (!spread) return tags
+  const has = (list: { index: number }[]) => list.some((item) => item.index === index)
+  if (spread.kind === 'tree-of-life') {
+    if (has(spread.home)) tags.push({ key: 'home', label: '回到本位', class: OK_TAG })
+    if (has(spread.passing)) tags.push({ key: 'passing', label: '路過', class: INFO_TAG })
+  } else if (spread.kind === 'zodiac-12') {
+    if (has(spread.home)) tags.push({ key: 'home', label: '入廟', class: OK_TAG })
+    if (has(spread.ruler)) tags.push({ key: 'ruler', label: '守護', class: OK_TAG })
+    if (has(spread.opposite)) tags.push({ key: 'opposite', label: '在對宮', class: 'border-warn/50 bg-warn/10 text-warn' })
+  }
+  return tags
+}
+
+// 黃道十二宮中間那塊：今日太陽與本命旬（只放名稱，句子在組合分析）
+const centerSun = computed(() => decanName(props.reading.sky.sun.decan))
 
 // 本命旬（只有填了出生日期時）：射手座第二旬；交界日另一旬也列出
 const decanName = (decan: number) => `${SIGN_LABELS[SIGN_KEYS[Math.floor(decan / 3)]!]}座${decanPartLabel(decan)}`
@@ -199,6 +223,12 @@ function openSkyCard(slug: string) {
             <span class="text-body text-ink-soft">{{ entries[index]?.position.prompt }}</span>
           </span>
         </template>
+        <!-- 黃道十二宮中間的 2×2：今日太陽所在的旬與本命旬（完整的星空在上面的今日星空、下面的黃道輪） -->
+        <template #center>
+          <span class="text-caption font-medium text-accent">今日星空</span>
+          <span class="text-caption text-ink-soft">太陽：{{ centerSun }}</span>
+          <span v-if="birthLabel" class="text-caption text-ink-soft">本命：{{ birthLabel }}</span>
+        </template>
       </SpreadLayout>
     </div>
 
@@ -206,7 +236,7 @@ function openSkyCard(slug: string) {
       :cards="reading.cards"
       :dignity="analysis.dignity"
       :companion="reading.companion ? { label: reading.companion.position.label, card: reading.companion.card } : null"
-      :show-kind="isCeltic"
+      :show-kind="KIND_SPREADS.has(reading.spread.key)"
     />
 
     <div class="grid min-w-0 gap-4 @3xl:grid-cols-2">

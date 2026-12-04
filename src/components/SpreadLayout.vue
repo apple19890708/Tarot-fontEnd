@@ -17,6 +17,9 @@ const props = defineProps<{
   cards?: LayoutCard[]
 }>()
 
+// 牌陣中間跨格的一塊（托特黃道十二宮的 2×2「今日星空與本命旬」，v30 階段 6）。內容放 center 插槽，沒給就只寫名稱
+const center = computed(() => props.spread.centerPanel ?? null)
+
 // 已翻到背面的位置。背面顯示這個位置代表什麼，取代原本列在下方的說明。
 // 只用點擊切換：滑過就翻會讓整排牌跟著游標亂翻。
 // 2026-11-26 使用者要求：有牌的位置（結果頁）點一下改成「滿版放大」（CardZoomDialog，放大後再點才翻面）；
@@ -172,6 +175,19 @@ function orientationLabel(card: LayoutCard | null) {
               <template v-else>{{ slot.index + 1 }}. {{ slot.position.label }}</template>
             </span>
           </button>
+        </div>
+        <!-- 中間跨格的一塊（托特黃道十二宮的今日星空與本命旬）：不是牌位，不能點 -->
+        <div
+          v-if="center"
+          class="flex min-w-0 flex-col items-center justify-center gap-1 overflow-hidden border-2 border-dashed border-tint/15 bg-tint/5 p-1.5 text-center"
+          :style="{
+            gridColumn: `${center.layout.col} / span ${center.layout.colSpan ?? 1}`,
+            gridRow: `${center.layout.row} / span ${center.layout.rowSpan ?? 1}`,
+          }"
+        >
+          <slot name="center">
+            <span class="text-caption text-ink-muted">{{ center.label }}</span>
+          </slot>
         </div>
       </div>
     </div>
