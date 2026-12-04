@@ -48,7 +48,8 @@ const BASE_DOMAIN_OPTIONS: { value: QuestionDomain | ''; label: string; group?: 
   { value: 'money', label: '財務 / 金錢' },
   { value: 'love', label: '感情' },
   { value: 'social', label: '人際 / 家庭' },
-  { value: 'study', label: '學業 / 決策' },
+  { value: 'study', label: '學業' },
+  { value: 'decision', label: '決策' },
 ]
 
 // 股市諮詢只給 admin 與開通「金融股市」的會員，另成一組和一般問題類型隔開。

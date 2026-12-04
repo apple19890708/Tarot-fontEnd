@@ -298,7 +298,8 @@ export type QuantLevels = {
 }
 export type QuantDirection = 'strongPositive' | 'positive' | 'neutral' | 'negative' | 'strongNegative'
 // stock（股市諮詢）只有 admin 與開通「金融股市」的會員能選；後端也會擋
-export type QuestionDomain = 'work' | 'money' | 'love' | 'social' | 'study' | 'stock' | 'general'
+// decision（決策）2026-12-04 從「學業與決策」拆出來；舊版後端不認得，選了會回 400
+export type QuestionDomain = 'work' | 'money' | 'love' | 'social' | 'study' | 'decision' | 'stock' | 'general'
 
 export interface AnalysisQuant {
   domain: QuestionDomain
@@ -331,6 +332,8 @@ export interface AnalysisYesNo {
   text: string
   // 每張牌把答案往「會」（正）或「不會」（負）拉多少
   contributions: { index: number; value: number; share: number }[]
+  // 該不該做的題目裡，要停下來的牌（寶劍二等）正位落在關鍵位置時才有；答案以它為準、verdict 只當參考（2026-12-04 起，舊版後端沒有）
+  pause?: { index: number } | null
 }
 
 export interface ReadingAnalysis {

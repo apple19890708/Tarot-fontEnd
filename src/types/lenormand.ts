@@ -87,8 +87,8 @@ export interface LenormandDrawCard extends DrawableCard {
   number: number
 }
 
-// 雷諾曼的問題類型（3-12）：不開放股市；多了健康、家庭（L8 主題牌：感情＝愛心、金錢＝魚、工作＝錨、健康＝樹木、家庭＝房屋）
-export type LenormandDomain = 'love' | 'money' | 'work' | 'health' | 'family' | 'social' | 'study'
+// 雷諾曼的問題類型（3-12）：不開放股市；多了健康、家庭、決策（L8 主題牌：感情＝愛心、金錢＝魚、工作＝錨、健康＝樹木、家庭＝房屋、決策＝分岔路）
+export type LenormandDomain = 'love' | 'money' | 'work' | 'health' | 'family' | 'social' | 'study' | 'decision'
 
 // ---- POST /api/lenormand/readings/draw、/manual 的回應（計畫書 3-12）----
 // 文字（text.sections）由後端 formatter 產生，前端照順序顯示；結構化欄位只用來標示、上色、統計
@@ -130,6 +130,8 @@ export interface LenormandAnalysis {
     themeCardId: number | null
     themeIndex: number | null
   }
+  // 是非題＋主題牌是分岔路這類「要停下來」的牌時才有（2026-12-04 起；舊版後端沒有這個欄位）
+  answer?: { kind: 'pause'; index: number; cardId: number } | null
   tone: {
     // 算了哪些牌：小牌陣是全部（all）；大藍圖只算中心周圍的近距離牌（near，3～8 張，2026-11-25 使用者決定）。舊版後端沒有
     scope?: 'all' | 'near'

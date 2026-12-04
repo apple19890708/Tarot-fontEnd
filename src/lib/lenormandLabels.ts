@@ -29,6 +29,7 @@ export const LENORMAND_DOMAIN_OPTIONS: { value: LenormandDomain | ''; label: str
   { value: 'family', label: '家庭' },
   { value: 'social', label: '人際' },
   { value: 'study', label: '學業' },
+  { value: 'decision', label: '決策' },
 ]
 
 // 牌義裡有對應段落的問題類型（家庭、人際、學業只有核心牌義）
