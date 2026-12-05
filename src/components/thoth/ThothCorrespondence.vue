@@ -6,13 +6,13 @@
 // 這張卡片不放按鈕或連結：放大檢視的背面整張是一個按鈕
 import { computed } from 'vue'
 
-import { PLANET_NAMES, SIGN_LABELS, formatRange } from '../../lib/thoth/zodiac'
-import { sephirahOf, treePathOf } from '../../lib/thoth/treeOfLife'
-import type { ThothAstrologyGuide, ThothCard, ThothElement, ThothPlanet, ThothSign, ThothTreeGuide } from '../../types'
+import { correspondenceRows } from '../../lib/thoth/correspondence'
+import type { ThothAstrologyGuide, ThothGuideCard, ThothTreeGuide } from '../../types'
 
 const props = withDefaults(
   defineProps<{
-    card: ThothCard
+    // 只用到對應的欄位：學習手冊的示範牌（沒有牌義，v31）也能用；ThothCard 是它的超集合
+    card: ThothGuideCard
     guide?: { astrology: ThothAstrologyGuide; tree: ThothTreeGuide } | null
     // 放大檢視的背面：不畫外框，置中
     bare?: boolean
@@ -20,55 +20,7 @@ const props = withDefaults(
   { guide: null, bare: false },
 )
 
-const ELEMENT_FALLBACK: Record<ThothElement, string> = { fire: '火', water: '水', air: '風', earth: '土' }
-const PART_LABELS = ['第一旬', '第二旬', '第三旬']
-
-const elementName = (element: ThothElement) => props.guide?.astrology.elements[element]?.zh ?? ELEMENT_FALLBACK[element]
-const planetName = (planet: ThothPlanet) => props.guide?.astrology.planets[planet]?.zh ?? PLANET_NAMES[planet]
-const signName = (sign: ThothSign) => props.guide?.astrology.signs.find((s) => s.key === sign)?.zh ?? `${SIGN_LABELS[sign]}座`
-
-function sephirahName(number: number) {
-  const info = props.guide?.tree.sephiroth.find((s) => s.number === number)
-  const local = sephirahOf(number)
-  return `${number} ${info?.name ?? local?.name ?? ''} ${info?.zh ?? local?.zh ?? ''}`.trim()
-}
-
-const rows = computed(() => {
-  const card = props.card
-  const a = card.astrology
-  const list: { label: string; value: string; note?: string }[] = []
-
-  // 元素尊貴用的元素；行星大牌是中性（D4）
-  list.push({ label: '元素', value: card.element ? elementName(card.element) : '中性（行星牌）' })
-
-  if (a.kind === 'element') list.push({ label: '占星', value: `元素牌：${elementName(a.element)}` })
-  else if (a.kind === 'planet') list.push({ label: '占星', value: `行星：${planetName(a.planet)}` })
-  else if (a.kind === 'sign') list.push({ label: '占星', value: `星座：${signName(a.sign)}` })
-  else if (a.kind === 'decan') {
-    list.push({ label: '占星', value: `${signName(a.sign)}${PART_LABELS[a.decan % 3] ?? ''}．${planetName(a.planet)}主導`, note: formatRange(a.from, a.to) })
-  } else if (a.kind === 'span') list.push({ label: '占星', value: `黃道範圍：${formatRange(a.from, a.to)}` })
-  else list.push({ label: '占星', value: `象限：以${signName(a.quadrant)}為中心`, note: formatRange(a.from, a.to) })
-
-  if (card.subElement) list.push({ label: '性格', value: card.subElement.zh, note: card.subElement.en })
-
-  if (card.path) {
-    const path = props.guide?.tree.paths.find((p) => p.number === card.path) ?? treePathOf(card.path)
-    list.push({
-      label: '路徑',
-      value: `第 ${card.path} 路徑`,
-      note: path ? `連接 ${sephirahName(path.from)} 與 ${sephirahName(path.to)}` : undefined,
-    })
-  }
-  if (card.sephirah) {
-    const theme = props.guide?.tree.sephiroth.find((s) => s.number === card.sephirah)?.theme
-    list.push({ label: '質點', value: sephirahName(card.sephirah), note: theme })
-  }
-  if (card.suit) {
-    const world = props.guide?.tree.worlds[card.suit]
-    if (world) list.push({ label: '四界', value: `${world.zh} ${world.name}`, note: world.theme })
-  }
-  return list
-})
+const rows = computed(() => correspondenceRows(props.card, props.guide))
 </script>
 
 <template>

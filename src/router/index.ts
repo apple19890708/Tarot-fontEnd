@@ -22,6 +22,7 @@ const AccountView = () => import('../pages/AccountView.vue')
 const VerifyEmailView = () => import('../pages/VerifyEmailView.vue')
 const LenormandView = () => import('../pages/LenormandView.vue')
 const ThothView = () => import('../pages/ThothView.vue')
+const ThothGuideView = () => import('../pages/ThothGuideView.vue')
 
 // meta.auth：要登入；meta.role：要指定角色；meta.guest：已登入就不該再看到（登入／註冊頁）
 // meta.wide：資料多的頁面，桌機的內容區放寬到 1600px（一般頁面 1280px）
@@ -67,6 +68,10 @@ const routes = [
   { path: '/thoth', name: 'thoth', component: ThothView, meta: { auth: true, hidden: true, title: '托特塔羅', ...DIVINATION_SCENE } },
   // 托特紀錄（v30 3-1）：和其他紀錄同一頁（HistoryView），放在會員選單的「托特」一組。清單與詳情在階段 7 接上
   { path: '/thoth/records', name: 'thoth-records', component: HistoryView, meta: { auth: true, title: '托特紀錄', scene: 'interior', menuGroup: 'thoth', menuOrder: 1, recordTabs: ['thoth'] } },
+  // 托特學習手冊（v31 D1、D3）：公開頁，一章一頁。第 0 章在 /thoth/guide（列在選單：登入後在會員選單的「托特」一組、訪客在桌機頂欄），
+  // 其他章是 /thoth/guide/<章>（hidden，從手冊內的目錄進）。SEO 文案在 seo.json
+  { path: '/thoth/guide', name: 'thoth-guide', component: ThothGuideView, meta: { title: '托特學習手冊', scene: 'interior', wide: true, menuGroup: 'thoth', menuOrder: 2 } },
+  { path: '/thoth/guide/:chapter', name: 'thoth-guide-chapter', component: ThothGuideView, meta: { hidden: true, title: '托特學習手冊', scene: 'interior', wide: true } },
   // 股市分析紀錄：原本「我的紀錄」的股票分析與財經新聞分析（2026-11-20 拆出來），排在股市追蹤後面
   { path: '/market/records', name: 'market-records', component: HistoryView, meta: { auth: true, stock: true, title: '股市分析紀錄', scene: 'interior', menuGroup: 'stock', menuOrder: 2, recordTabs: ['stock', 'news'] } },
   { path: '/login', name: 'login', component: LoginView, meta: { guest: true, title: '登入', scene: 'door', sceneDim: 0.1 } },

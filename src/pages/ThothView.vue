@@ -244,6 +244,10 @@ onMounted(bootstrap)
         <p class="mt-1 text-caption text-ink-muted">
           托特塔羅．78 張牌、不分正逆位。每張牌都對應占星與生命之樹：結果會看牌落在黃道與樹上的哪裡、和今天的星空有什麼連結，以及相鄰的牌元素是互助還是相剋。
         </p>
+        <!-- v31 學習手冊的入口 -->
+        <p class="mt-1 text-caption">
+          <router-link to="/thoth/guide" class="text-warn hover:underline">第一次用托特？看學習手冊</router-link>
+        </p>
       </header>
 
       <!-- 步驟指示只顯示目前走到哪，不能點。要回到前面一律用「重新開始」 -->

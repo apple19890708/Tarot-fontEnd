@@ -9,13 +9,13 @@ import { computed } from 'vue'
 
 import { PLANET_NAMES, SIGN_LABELS } from '../../lib/thoth/zodiac'
 import { decanPartLabel, taipeiTimeLabel } from '../../lib/thoth/sky'
-import type { ThothCard, ThothSign, ThothSignInfo, ThothSky } from '../../types'
+import type { ThothGuideCard, ThothSign, ThothSignInfo, ThothSky } from '../../types'
 
 const props = withDefaults(
   defineProps<{
     sky: ThothSky
     // /cards 的牌：拿今日旬牌的名稱與標題；還沒載到時只顯示「今日旬牌」
-    cards?: ThothCard[]
+    cards?: ThothGuideCard[]
     // /cards 的星座對照（牡羊座…）；沒有時用前端的短標籤加「座」
     signs?: ThothSignInfo[]
   }>(),

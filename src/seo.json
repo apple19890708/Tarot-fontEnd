@@ -23,6 +23,41 @@
       "path": "privacy",
       "title": "隱私權政策｜Tarot Bar",
       "description": "Tarot Bar 會收集哪些資料、怎麼使用，以及怎麼刪除你的帳號與紀錄。"
+    },
+    {
+      "path": "thoth/guide",
+      "title": "開始之前｜托特學習手冊｜Tarot Bar",
+      "description": "托特塔羅是什麼、和一般塔羅的三個不同，新手從這裡開始讀。"
+    },
+    {
+      "path": "thoth/guide/elements",
+      "title": "四元素與元素尊貴｜托特學習手冊｜Tarot Bar",
+      "description": "火水風土的關係，以及托特塔羅取代正逆位的元素尊貴怎麼看。"
+    },
+    {
+      "path": "thoth/guide/cards",
+      "title": "每張牌對應到什麼｜托特學習手冊｜Tarot Bar",
+      "description": "大牌、數字牌、宮廷牌各自對應的行星、星座、旬與生命之樹質點，並逐張說明托特塔羅 78 張牌。"
+    },
+    {
+      "path": "thoth/guide/tree",
+      "title": "生命之樹怎麼看｜托特學習手冊｜Tarot Bar",
+      "description": "十個質點、22 條路徑、三柱四層與四界、連通與走向，一步步看懂托特塔羅的生命之樹。"
+    },
+    {
+      "path": "thoth/guide/zodiac",
+      "title": "黃道輪怎麼看｜托特學習手冊｜Tarot Bar",
+      "description": "十二星座、七顆行星、行星落在星座的意思、相位、今日星空與本命旬，看懂托特塔羅的黃道輪。"
+    },
+    {
+      "path": "thoth/guide/example",
+      "title": "完整示範｜托特學習手冊｜Tarot Bar",
+      "description": "用一組托特塔羅牌從頭讀到尾，附一篇 AI 解讀的寫法範例。"
+    },
+    {
+      "path": "thoth/guide/reference",
+      "title": "牌陣與速查表｜托特學習手冊｜Tarot Bar",
+      "description": "托特塔羅的六種牌陣、速查表與名詞小辭典。"
     }
   ]
 }

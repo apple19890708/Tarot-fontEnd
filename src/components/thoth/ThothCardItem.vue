@@ -99,6 +99,10 @@ const celticHint = computed(() =>
         <summary class="cursor-pointer px-3 py-2 text-body text-ink-soft hover:bg-tint/5 active:bg-tint/10">占星與生命之樹的對應</summary>
         <div class="p-3">
           <ThothCorrespondence :card="full" :guide="guide" bare />
+          <!-- 學習手冊第 2 章的逐張說明：為什麼是這個對應、兩種狀態怎麼讀（v31） -->
+          <router-link :to="`/thoth/guide/cards#card-${full.slug}`" class="mt-3 inline-flex min-h-11 items-center text-body text-warn hover:underline">
+            在學習手冊看這張牌的對應 →
+          </router-link>
         </div>
       </details>
     </template>

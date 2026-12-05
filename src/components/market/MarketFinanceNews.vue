@@ -477,7 +477,7 @@ function isTodayInTaipei(iso: string) {
             >
               {{ item.title }}
             </span>
-            <span v-if="item.summary" class="mt-1 line-clamp-2 block text-body text-ink-muted" :lang="item.lang === 'en' ? 'en' : 'zh-TW'">{{ item.summary }}</span>
+            <span v-if="item.summary" class="mt-1 line-clamp-2 text-body text-ink-muted" :lang="item.lang === 'en' ? 'en' : 'zh-TW'">{{ item.summary }}</span>
           </button>
           <p v-if="item.themes.length" class="mt-2 flex flex-wrap gap-1">
             <button

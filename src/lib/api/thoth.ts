@@ -1,6 +1,10 @@
 // 托特塔羅（v30）：牌庫、牌陣、今日星空、抽牌、紀錄（階段 7）、AI 解讀（階段 8）
 import type {
+  GuideNote,
+  GuideNoteCreate,
+  GuideNotePatch,
   ThothCardsResponse,
+  ThothGuideResponse,
   ThothNarrateRequest,
   ThothNarrationCheck,
   ThothNarrationEvent,
@@ -31,6 +35,21 @@ export function fetchThothCards() {
     })
   }
   return thothCardsCache
+}
+
+// 學習手冊（v31）：公開、不用登入，內容固定（約 23KB gzip），載過一次就留著；失敗時不留，下次再試
+// 手冊資料的版本：後端手冊資料的欄位有增加時加 1，讓瀏覽器丟掉舊的快取
+// （2：加了案例練習 cases。後端以前設一天的瀏覽器快取，不換網址的話舊資料會留到隔天）
+const GUIDE_DATA_VERSION = 3
+let thothGuideCache: Promise<ThothGuideResponse> | null = null
+export function fetchThothGuide() {
+  if (!thothGuideCache) {
+    thothGuideCache = request<ThothGuideResponse>(`/api/thoth/guide?v=${GUIDE_DATA_VERSION}`).catch((error) => {
+      thothGuideCache = null
+      throw error
+    })
+  }
+  return thothGuideCache
 }
 
 export function fetchThothSpreads() {
@@ -100,4 +119,22 @@ export async function streamThothNarration(
     onEvent: (event) => options.onDelta(event.text),
   })
   return { model: done.model, saved: done.saved ?? null, checks: done.checks ?? [] }
+}
+
+// ---- 學習手冊的書籤、畫重點與筆記（2026-12-05，會員功能：要登入）----
+export function fetchGuideNotes() {
+  return request<{ notes: GuideNote[] }>('/api/guide-notes?guide=thoth')
+}
+
+export function createGuideNote(input: GuideNoteCreate) {
+  return request<{ note: GuideNote }>('/api/guide-notes', { method: 'POST', body: JSON.stringify(input) })
+}
+
+// 只能改顏色與筆記；位置與引用的文字不能改
+export function updateGuideNote(id: string, input: GuideNotePatch) {
+  return request<{ note: GuideNote }>(`/api/guide-notes/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(input) })
+}
+
+export function deleteGuideNote(id: string) {
+  return request<{ ok: boolean }>(`/api/guide-notes/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

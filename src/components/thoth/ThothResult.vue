@@ -20,6 +20,7 @@ import ThothCorrespondence from './ThothCorrespondence.vue'
 import TreeOfLifeDiagram from './TreeOfLifeDiagram.vue'
 import ZodiacWheel from './ZodiacWheel.vue'
 import { cardImageUrl } from '../../lib/cardStyle'
+import { strongPathsOf, treeMarksOf, zodiacAspectsOf, zodiacMarksOf } from '../../lib/thoth/marks'
 import { decanPartLabel } from '../../lib/thoth/sky'
 import { SIGN_KEYS, SIGN_LABELS } from '../../lib/thoth/zodiac'
 import type {
@@ -33,9 +34,6 @@ import type {
   ThothSpread,
   ThothSpreadPosition,
   ThothTreeGuide,
-  ThothTreeMark,
-  ThothZodiacAspect,
-  ThothZodiacMark,
 } from '../../types'
 
 const props = defineProps<{
@@ -149,39 +147,12 @@ const birthLabel = computed(() => {
 })
 
 // ---- 生命之樹與黃道輪 ----
-// 同一張牌只標一次（單張牌陣抽到的剛好就是今日旬牌時）
-const uniqueEntries = computed(() => {
-  const seen = new Set<number>()
-  return entries.value.filter((entry) => !seen.has(entry.card.id) && seen.add(entry.card.id))
-})
-const markLabel = (entry: Entry) => (entry.index === null ? '旬' : String(entry.index + 1))
-
-const treeMarks = computed<ThothTreeMark[]>(() =>
-  uniqueEntries.value.map((entry) => {
-    const full = cardById.value.get(entry.card.id)
-    return { id: entry.card.id, name: entry.card.nameZh, sephirah: full?.sephirah ?? null, path: full?.path ?? null }
-  }),
-)
-// T5：兩端都有小牌的大牌路徑用粗線
-const strongPaths = computed(() =>
-  analysis.value.tree.paths.filter((path) => path.connected).map((path) => path.number),
-)
+// 標記的組法和學習手冊（v31）共用 lib/thoth/marks.ts
+const treeMarks = computed(() => treeMarksOf(entries.value, cardById.value))
+const strongPaths = computed(() => strongPathsOf(props.reading))
 const themes = computed(() => Object.fromEntries((props.guide?.tree.sephiroth ?? []).map((s) => [s.number, s.theme])))
-
-const zodiacMarks = computed<ThothZodiacMark[]>(() =>
-  uniqueEntries.value.flatMap((entry) => {
-    const full = cardById.value.get(entry.card.id)
-    return full ? [{ id: entry.card.id, name: entry.card.nameZh, astrology: full.astrology, label: markLabel(entry) }] : []
-  }),
-)
-// T4 的相位：index 換成牌號（黃道輪用牌號找標記）
-const zodiacAspects = computed<ThothZodiacAspect[]>(() =>
-  (analysis.value.aspects?.pairs ?? []).flatMap((pair) => {
-    const a = props.reading.cards[pair.a]?.card.id
-    const b = props.reading.cards[pair.b]?.card.id
-    return a === undefined || b === undefined ? [] : [{ from: a, to: b, kind: pair.aspect, tone: pair.tone }]
-  }),
-)
+const zodiacMarks = computed(() => zodiacMarksOf(entries.value, cardById.value))
+const zodiacAspects = computed(() => zodiacAspectsOf(props.reading))
 
 // ---- 今日星空的「今日旬牌」：放大看那張牌，背面是對應卡片 ----
 const skyCard = ref<ThothCard | null>(null)
@@ -292,11 +263,11 @@ function openSkyCard(slug: string) {
       <h2 id="thoth-maps" class="font-pixel text-title text-ink">牌在樹上與黃道上的位置</h2>
       <div v-if="cards.length" class="grid min-w-0 grid-cols-1 gap-6 md:grid-cols-2">
         <div class="min-w-0">
-          <h3 class="mb-2 text-subtitle font-medium text-accent">生命之樹</h3>
+          <h3 class="mb-2 flex items-baseline justify-between gap-2 text-subtitle font-medium text-accent">生命之樹<router-link to="/thoth/guide/tree" class="text-caption font-normal text-warn hover:underline">怎麼看？</router-link></h3>
           <TreeOfLifeDiagram :cards="treeMarks" :strong-paths="strongPaths" :themes="themes" />
         </div>
         <div class="min-w-0">
-          <h3 class="mb-2 text-subtitle font-medium text-accent">黃道輪</h3>
+          <h3 class="mb-2 flex items-baseline justify-between gap-2 text-subtitle font-medium text-accent">黃道輪<router-link to="/thoth/guide/zodiac" class="text-caption font-normal text-warn hover:underline">怎麼看？</router-link></h3>
           <ZodiacWheel :cards="zodiacMarks" :sky="reading.sky.bodies" :aspects="zodiacAspects" :birth-decan="reading.birth?.decan ?? null" />
         </div>
       </div>

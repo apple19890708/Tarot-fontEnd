@@ -224,7 +224,7 @@ const ICON_TONE: Record<AppNotification['kind'], string> = {
                     <span class="min-w-0 flex-1 text-body" :class="item.read ? 'text-ink-soft' : 'font-semibold text-ink'">{{ item.title }}</span>
                     <span class="shrink-0 whitespace-nowrap text-caption tabular-nums text-ink-muted">{{ notificationTime(item.createdAt, now) }}</span>
                   </span>
-                  <span v-if="item.body" class="mt-0.5 line-clamp-2 block text-caption text-ink-soft">{{ item.body }}</span>
+                  <span v-if="item.body" class="mt-0.5 line-clamp-2 text-caption text-ink-soft">{{ item.body }}</span>
                 </span>
               </button>
               <button

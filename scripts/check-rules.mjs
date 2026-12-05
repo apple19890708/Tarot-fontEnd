@@ -114,6 +114,14 @@ const RULES = [
     message: '不要用 @ts-ignore／@ts-nocheck 蓋掉型別錯誤，把型別修好。',
   },
   {
+    // 例：學習手冊「重點」清單的引文寫成 line-clamp-2 block，打包後 .block 排在 line-clamp 後面、
+    // 把 display:-webkit-box 蓋掉，整段原文全部攤開（2026-12-05 使用者截圖）
+    id: 'line-clamp-display',
+    level: 'error',
+    pattern: /class="[^"]*(?:\bline-clamp-\d[^"]*\s(?:block|flex|grid|inline-block)(?=[\s"])|(?<=["\s])(?:block|flex|grid|inline-block)\s[^"]*\bline-clamp-\d)/g,
+    message: 'line-clamp-* 自己就是 display:-webkit-box，不要再加 block／flex（會蓋掉、截斷失效）。單行用 truncate。',
+  },
+  {
     id: 'explicit-any',
     level: 'warn',
     files: /\.(ts|vue)$/,

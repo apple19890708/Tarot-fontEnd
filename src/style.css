@@ -149,8 +149,16 @@
   color: var(--c-ink);
 }
 
-/* 白天：和紙暖色（底 #efe6d2、墨 #2a1a14、朱、靛），木框兩種模式共用 */
-:root[data-theme='day'] {
+.book-paper {
+  color: var(--c-ink);
+  color-scheme: light;
+}
+
+/* 白天：和紙暖色（底 #efe6d2、墨 #2a1a14、朱、靛），木框兩種模式共用。
+   .book-paper：托特學習手冊的書頁（v31，2026-12-04 使用者要求像一本書、不用照現有樣式）。
+   日夜都用和紙的顏色，書頁裡的樹圖、黃道輪、表格跟著變成紙上的配色 */
+:root[data-theme='day'],
+.book-paper {
   --c-page: #efe6d2;
   --c-surface: #fbf6ea;
   --c-raised: #f3ead6;

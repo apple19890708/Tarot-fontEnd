@@ -4,6 +4,7 @@
 // /cards、/spreads 照計畫書 3-13（後端階段 1 定稿）；抽牌回應在階段 4 定案後補上。
 // 之後新增的欄位一律可選，線上後端可能還是舊版
 import type { DrawMode, PositionLayout, RelationKind, SpreadPosition, SpreadShape } from './tarot'
+import type { JournalContent } from './journal'
 
 export type ThothSign =
   | 'aries'
@@ -240,6 +241,28 @@ export interface ThothCardsResponse {
   suits: ThothSuitInfo[]
   astrology: ThothAstrologyGuide
   tree: ThothTreeGuide
+}
+
+// ---- GET /api/thoth/guide（v31 學習手冊，公開）----
+// 示範牌只有對應，沒有牌義（牌義要登入，v30 D2）
+export type ThothGuideCard = Omit<ThothCard, 'meaning' | 'blocked' | 'celticHints' | 'rwsName'>
+
+export type ThothGuideCaseFacet = 'dignity' | 'correspondence' | 'tree' | 'zodiac' | 'sky'
+
+export interface ThothGuideResponse {
+  astrology: ThothAstrologyGuide
+  tree: ThothTreeGuide
+  elementRelations: Record<ThothElement, Record<ThothElement, ThothElementRelation>>
+  planetForces: Record<ThothPlanet, string>
+  signForces: Record<ThothSign, string>
+  spreads: { key: string; name: string; cardCount: number; description: string }[]
+  cards: ThothGuideCard[]
+  // 第 2 章對應卡片示範的三張牌（牌號）
+  correspondenceCards: number[]
+  // 規則引擎實際算出的示範結果（星空固定在 2026-12-04 15:50 台北）
+  demos: { example: ThothReadingResponse; lower: ThothReadingResponse; center: ThothReadingResponse }
+  // 案例練習（第 1～4 章文末，2026-12-05）：facet 決定畫哪一張圖。舊版後端沒有這個欄位
+  cases?: Record<string, { facet: ThothGuideCaseFacet; reading: ThothReadingResponse }>
 }
 
 // ---- GET /api/thoth/spreads（3-13）----
@@ -540,3 +563,46 @@ export type ThothNarrationEvent =
   | { type: 'delta'; text: string }
   | { type: 'done'; model: string; saved?: boolean | null; checks?: ThothNarrationCheck[] }
   | { type: 'error'; message: string }
+
+// ---- 學習手冊的書籤、畫重點與筆記（2026-12-05，會員功能）----
+// 位置用引用的文字＋前後各一小段記，前端用文字找回原處（lib/thoth/textAnchor）
+export type GuideNoteKind = 'bookmark' | 'highlight'
+export type GuideNoteColor = 'yellow' | 'green' | 'blue' | 'pink'
+
+export interface GuideNoteAnchor {
+  quote: string
+  prefix: string
+  suffix: string
+}
+
+export interface GuideNote extends GuideNoteAnchor {
+  id: string
+  guide: 'thoth'
+  chapter: string
+  kind: GuideNoteKind
+  // 書籤：那一頁所在的小節標題
+  label: string
+  // 書籤是 null
+  color: GuideNoteColor | null
+  // 筆記的純文字（清單摘要、搜尋用）；有格式的內容在 noteContent
+  note: string
+  // 有格式的筆記（Tiptap JSON，和占卜日記同一套）；沒有筆記、或舊的純文字筆記是 null／沒有這個欄位
+  noteContent?: JournalContent | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface GuideNoteCreate extends GuideNoteAnchor {
+  guide: 'thoth'
+  chapter: string
+  kind: GuideNoteKind
+  label?: string
+  color?: GuideNoteColor | null
+  noteContent?: JournalContent | null
+}
+
+export interface GuideNotePatch {
+  color?: GuideNoteColor
+  // null＝拿掉筆記
+  noteContent?: JournalContent | null
+}
