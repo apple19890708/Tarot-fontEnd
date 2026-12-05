@@ -139,11 +139,13 @@ const itemClass = (name: string, tier: MenuRoute['tier']) => {
       leave-active-class="transition duration-150 ease-in motion-reduce:transition-none"
       leave-to-class="-translate-y-1 opacity-0"
     >
+      <!-- z-[45]：要蓋過頁面上浮著的按鈕（回到頂端、學習手冊的「目錄」「書籤」都是 z-40）；頂欄沒有自己的層級，
+           選單直接和它們比。z-30 時手機上被學習手冊的按鈕擋住（2026-12-05 使用者截圖） -->
       <div
         v-if="open"
         id="member-menu"
         ref="panelEl"
-        class="absolute z-30 border-frame bg-surface py-2 shadow-[0_6px_0_var(--c-shade)] sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-64 sm:border-2 sm:shadow-[6px_6px_0_var(--c-shade)] max-sm:inset-x-0 max-sm:top-full max-sm:max-h-[calc(100vh-5rem)] max-sm:overflow-y-auto max-sm:border-b-4"
+        class="absolute z-[45] border-frame bg-surface py-2 shadow-[0_6px_0_var(--c-shade)] sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-64 sm:border-2 sm:shadow-[6px_6px_0_var(--c-shade)] max-sm:inset-x-0 max-sm:top-full max-sm:max-h-[calc(100vh-5rem)] max-sm:overflow-y-auto max-sm:border-b-4"
         role="menu"
         aria-label="會員選單"
       >
