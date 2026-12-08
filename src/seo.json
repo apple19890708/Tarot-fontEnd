@@ -55,9 +55,14 @@
       "description": "用一組托特塔羅牌從頭讀到尾，附一篇 AI 解讀的寫法範例。"
     },
     {
+      "path": "thoth/guide/practice",
+      "title": "解牌的技巧｜托特學習手冊｜Tarot Bar",
+      "description": "托特塔羅的問題怎麼問、牌很多時從哪裡讀起、牌說法打架時怎麼辦、常見誤會與練習方法。"
+    },
+    {
       "path": "thoth/guide/reference",
       "title": "牌陣與速查表｜托特學習手冊｜Tarot Bar",
-      "description": "托特塔羅的六種牌陣、速查表與名詞小辭典。"
+      "description": "托特塔羅的六種牌陣與各自的位置、速查表與名詞小辭典。"
     }
   ]
 }

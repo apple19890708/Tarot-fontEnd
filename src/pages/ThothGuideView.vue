@@ -13,6 +13,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import SkeletonBlock from '../components/SkeletonBlock.vue'
 import ThothGuideCardEntry from '../components/thoth/ThothGuideCardEntry.vue'
+import ThothMiniTree from '../components/thoth/ThothMiniTree.vue'
 import ThothGuideCase from '../components/thoth/ThothGuideCase.vue'
 import ThothGuideDemo from '../components/thoth/ThothGuideDemo.vue'
 import ThothGuideNoteBar from '../components/thoth/ThothGuideNoteBar.vue'
@@ -22,7 +23,7 @@ import { AI_TABLE_CLASS, renderAiMarkdown } from '../lib/aiMarkdown'
 import { fetchThothGuide } from '../lib/api'
 import { isLoggedIn } from '../lib/auth'
 import { confirmDialog } from '../lib/confirm'
-import { GUIDE_CHAPTERS, chapterBySlug, chapterMarkdown, splitGuideSegments } from '../lib/thoth/guideContent'
+import { GUIDE_CHAPTERS, chapterBySlug, chapterMarkdown, splitGuideSegments, treeMarkerOf } from '../lib/thoth/guideContent'
 import { NOTE_COLOR_CLASS, noteContentOf, useGuideNotes } from '../lib/thoth/guideNotes'
 import { guideTableMarkdown } from '../lib/thoth/guideTables'
 import { ANNOTATABLE, QUOTE_MAX, anchorOf, clearMarks, collectText, locateAnchor, rangeToOffsets, wrapOffsets } from '../lib/thoth/textAnchor'
@@ -31,7 +32,8 @@ import { flipPage } from '../lib/pageFlip'
 import type { FlipDirection } from '../lib/pageFlip'
 import { provideSectionNav } from '../lib/sectionNav'
 import type { SectionNavItem } from '../lib/sectionNav'
-import { spreadPageLabel, spreadSnapshot, useBookPages } from '../lib/useBookPages'
+import { useReloadScroll } from '../lib/useReloadScroll'
+import { pageQueryOf, spreadOfPageQuery, spreadPageLabel, spreadSnapshot, useBookPages } from '../lib/useBookPages'
 import type { GuideNote, GuideNoteAnchor, GuideNoteColor, JournalContent, ThothGuideResponse } from '../types'
 
 const route = useRoute()
@@ -92,17 +94,30 @@ function revealCurrentTab() {
 }
 onMounted(revealCurrentTab)
 
-// 換章：回到頁首；從下一章往回翻（?page=last）停在最後一個跨頁
+// 換章：回到頁首；從下一章往回翻（?page=last）停在最後一個跨頁；
+// 網址帶 ?page=N（重新整理、分享連結）停在第 N 頁所在的跨頁（2026-12-05 使用者回報重新整理都回到第一頁）
 watch(
   () => chapter.value.slug,
   () => {
     window.scrollTo({ top: 0 })
-    book.goTo(0, { last: route.query.page === 'last' })
+    const page = route.query.page
+    const target = spreadOfPageQuery(page)
+    if (page === 'last') book.goTo(0, { last: true })
+    else book.goTo(target ?? 0, { hold: target !== null })
     void nextTick(revealCurrentTab)
   },
-  // 直接開「?page=last」的網址（重新整理）也要停在最後一頁
   { immediate: true },
 )
+// 翻到哪一頁就寫進網址（replace，不多一筆上一頁）；還在等內容載完、停回原本那頁時不寫，免得被暫時偏少的頁數蓋掉
+watch(spread, (value) => {
+  if (!bookMode.value || book.holding()) return
+  const page = pageQueryOf(value)
+  if (route.query.page === page) return
+  const query = { ...route.query }
+  if (page) query.page = page
+  else delete query.page
+  void router.replace({ query, hash: route.hash })
+})
 // 內容換了（換章、資料載到、切成書本模式）：重新觀察每一段的大小並量頁數
 watch([segments, guide, bookMode], () => nextTick(() => (book.observe(), book.measure())), { flush: 'post', immediate: true })
 
@@ -129,6 +144,13 @@ function prevSpread() {
   if (!atFirst.value) turnTo(spread.value - 1, 'prev')
   else if (prev.value) void router.push({ path: chapterPath(prev.value.slug), query: { page: 'last' } })
 }
+
+// 手機（上下捲動）重新整理後回到原本捲到的位置；書本模式靠網址的 ?page=N，不用這個。
+// 帶 #段落 的網址由 revealHash 負責，不還原
+useReloadScroll(() => route.path, {
+  ready: () => status.value === 'ready',
+  enabled: () => !bookMode.value && !route.hash,
+})
 
 // 鍵盤左右鍵翻頁（輸入框裡不攔）
 function onKeydown(event: KeyboardEvent) {
@@ -609,7 +631,7 @@ watch(marksVersion, () => {
 const PROSE =
   'min-w-0 space-y-4 break-words font-serif text-body leading-8 text-ink [&_pre]:overflow-x-auto ' +
   '[&_h2]:mt-8 [&_h2]:border-b [&_h2]:border-up-hue/30 [&_h2]:pb-1 [&_h2]:text-title [&_h2]:font-bold [&_h2]:text-up ' +
-  '[&_h3]:mt-6 [&_h3]:text-subtitle [&_h3]:font-bold [&_h3]:text-ink ' +
+  '[&_h2]:clear-both [&_h3]:clear-both [&_h3]:mt-6 [&_h3]:text-subtitle [&_h3]:font-bold [&_h3]:text-ink ' +
   '[&_li]:my-1 [&_ol]:list-decimal [&_ol]:space-y-1 [&_ol]:pl-6 [&_strong]:font-bold [&_strong]:text-accent ' +
   '[&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-6 [&_ul]:marker:text-up-hue ' +
   '[&_blockquote]:border-l-4 [&_blockquote]:border-accent-hue [&_blockquote]:bg-accent-soft [&_blockquote]:px-4 [&_blockquote]:py-3'
@@ -681,6 +703,13 @@ const SIDE_TAB_TOP = ['top-8', 'top-[6.75rem]', 'top-[11.5rem]']
 
             <template v-for="segment in segments" :key="segment.id">
               <div v-if="segment.type === 'markdown'" data-annotatable :class="[AI_TABLE_CLASS, PROSE, bookMode ? 'mb-4' : '']" v-html="segment.html" />
+              <!-- 第 3 章逐條路徑、逐個質點的小樹圖：浮在小節右邊，文字繞著排（下一個標題會 clear，見 PROSE） -->
+              <ThothMiniTree
+                v-else-if="segment.type === 'tree'"
+                v-bind="treeMarkerOf(segment.key) ?? {}"
+                routes
+                class="float-right mb-2 ml-3 w-28"
+              />
               <template v-else>
                 <div v-if="guide && segment.type === 'table'" data-annotatable :class="[AI_TABLE_CLASS, PROSE, bookMode ? 'mb-4' : '']" v-html="tableHtml(segment.key)" />
                 <ThothGuideDemo v-else-if="guide && segment.type === 'demo'" :demo="segment.key" :guide="guide" :class="[demoBreak(segment.key), bookMode ? 'mb-4' : '']" />

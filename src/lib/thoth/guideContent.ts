@@ -5,10 +5,11 @@
 // - demo：互動示範（結果頁的樹圖、黃道輪、對應卡片），資料是後端實際算出的示範結果
 // - case：案例練習的牌與圖（第 1～4 章文末，後端 guide.js 的 CASES）
 // - card：逐張說明的牌名、牌面與對應（第 2 章，key 是牌的 slug；說明文字接在後面）
+// - tree：小生命之樹（第 3 章逐條路徑、逐個質點），key 是 path-11～path-32 或 sephirah-1～sephirah-10；不需要後端資料
 
 export interface GuideChapter {
   slug: string
-  // 第幾章（0～6）
+  // 第幾章（0～7）
   number: number
   title: string
   // 章節目錄與 SEO 描述用的一句話
@@ -22,7 +23,8 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
   { slug: 'tree', number: 3, title: '生命之樹怎麼看', summary: '十個質點、22 條路徑、三柱四層與四界，看懂結果頁的樹圖' },
   { slug: 'zodiac', number: 4, title: '黃道輪怎麼看', summary: '星座、行星與行星落在星座、相位、今日星空與本命旬' },
   { slug: 'example', number: 5, title: '完整示範', summary: '用一組牌從頭讀到尾，附一篇 AI 解讀寫法的範例' },
-  { slug: 'reference', number: 6, title: '牌陣與速查表', summary: '六種牌陣、十二宮、速查表與名詞小辭典' },
+  { slug: 'practice', number: 6, title: '解牌的技巧', summary: '問題怎麼問、先看整體再看單張、牌說法打架時怎麼辦、常見誤會與練習方法' },
+  { slug: 'reference', number: 7, title: '牌陣與速查表', summary: '六種牌陣與各自的位置、十二宮、速查表與名詞小辭典' },
 ]
 
 // 檔名以兩位數章號開頭（00-start.md），照章號對到內容
@@ -45,8 +47,9 @@ export type GuideSegment =
   | { type: 'demo'; key: string }
   | { type: 'case'; key: string }
   | { type: 'card'; key: string }
+  | { type: 'tree'; key: string }
 
-const MARKER = /^\[\[(table|demo|case|card):([a-z0-9-]+)\]\]$/
+const MARKER = /^\[\[(table|demo|case|card|tree):([a-z0-9-]+)\]\]$/
 
 /**
  * 把章節 Markdown 切成文字段與元件段。
@@ -73,4 +76,13 @@ export function splitGuideSegments(markdown: string): GuideSegment[] {
   }
   flush()
   return segments
+}
+
+/** [[tree:path-11]]、[[tree:sephirah-6]] 的 key → 小樹圖要標的路徑或質點；不認得回 null */
+export function treeMarkerOf(key: string): { path: number } | { sephirah: number } | null {
+  const match = /^(path|sephirah)-(\d+)$/.exec(key)
+  if (!match) return null
+  const number = Number(match[2])
+  if (match[1] === 'path') return number >= 11 && number <= 32 ? { path: number } : null
+  return number >= 1 && number <= 10 ? { sephirah: number } : null
 }

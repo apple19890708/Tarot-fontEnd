@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { GUIDE_CHAPTERS, chapterMarkdown, splitGuideSegments } from './guideContent'
+import { GUIDE_CHAPTERS, chapterMarkdown, splitGuideSegments, treeMarkerOf } from './guideContent'
 import { GUIDE_TABLE_KEYS, guideTableMarkdown } from './guideTables'
 import { strongPathsOf, treeMarksOf, zodiacAspectsOf, zodiacMarksOf } from './marks'
 import type { MarkCard } from './marks'
@@ -28,11 +28,24 @@ describe('學習手冊的章節切段', () => {
     ])
   })
 
+  it('小樹圖的標記：路徑 11～32、質點 1～10，其他不認', () => {
+    expect(treeMarkerOf('path-11')).toEqual({ path: 11 })
+    expect(treeMarkerOf('sephirah-10')).toEqual({ sephirah: 10 })
+    for (const key of ['path-10', 'path-33', 'sephirah-0', 'sephirah-11', 'tree-1', 'path-']) expect(treeMarkerOf(key)).toBeNull()
+  })
+
   it('句中的 [[…]] 不算標記', () => {
     expect(splitGuideSegments('看 [[demo:tree]] 這裡')).toEqual([{ type: 'markdown', text: '看 [[demo:tree]] 這裡' }])
   })
 
-  it('七章都有內容，用到的速查表都有對應的組法', () => {
+  it('章號從 0 連續排下去，每章的標題和檔案的 # 標題一致（2026-12-05 插入第 6 章時順手加）', () => {
+    GUIDE_CHAPTERS.forEach((chapter, index) => {
+      expect(chapter.number, chapter.slug).toBe(index)
+      expect(chapterMarkdown(chapter), chapter.slug).toContain(`# 第 ${index} 章　${chapter.title}`)
+    })
+  })
+
+  it('每章都有內容，用到的速查表都有對應的組法', () => {
     const demos = new Set(['element-picker', 'correspondence', 'tree', 'zodiac', 'example'])
     const cases: string[] = []
     const cards: string[] = []
@@ -44,6 +57,7 @@ describe('學習手冊的章節切段', () => {
         if (segment.type === 'demo') expect(demos.has(segment.key), `${chapter.slug}:${segment.key}`).toBe(true)
         if (segment.type === 'case') cases.push(segment.key)
         if (segment.type === 'card') cards.push(segment.key)
+        if (segment.type === 'tree') expect(treeMarkerOf(segment.key), `${chapter.slug}:${segment.key}`).not.toBeNull()
       }
     }
     // 案例練習：每個面向 3 個、共 15 個，key 和後端 guide.js 的 CASES 一致，不重複

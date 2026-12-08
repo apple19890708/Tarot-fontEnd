@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { spreadCountOf, spreadPageLabel } from './useBookPages'
+import { pageQueryOf, spreadCountOf, spreadOfPageQuery, spreadPageLabel } from './useBookPages'
 
 describe('書本翻頁', () => {
   // 容器 1000、欄距 100：一欄 450，一個跨頁 1100
@@ -19,5 +19,17 @@ describe('書本翻頁', () => {
     expect(spreadPageLabel(0, 6)).toBe('1–2')
     expect(spreadPageLabel(2, 6)).toBe('5–6')
     expect(spreadPageLabel(2, 5)).toBe('5')
+  })
+
+  it('網址的頁碼：寫跨頁左邊那頁，第一個跨頁不寫；讀回來對到同一個跨頁', () => {
+    expect(pageQueryOf(0)).toBeUndefined()
+    expect(pageQueryOf(2)).toBe('5')
+    expect(spreadOfPageQuery('5')).toBe(2)
+    expect(spreadOfPageQuery('6')).toBe(2)
+    expect(spreadOfPageQuery('1')).toBe(0)
+  })
+
+  it('網址的頁碼不是正整數時不理它', () => {
+    for (const value of ['0', '-1', '2.5', 'abc', 'last', '', undefined, null, ['3']]) expect(spreadOfPageQuery(value)).toBeNull()
   })
 })

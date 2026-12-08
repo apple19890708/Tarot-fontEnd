@@ -3,10 +3,13 @@
 // 這裡只畫牌名、牌面與對應（和結果頁的對應卡片同一份欄位，lib/thoth/correspondence），
 // 後面接的說明文字寫在章節 Markdown 裡。牌面與對應都來自後端 /api/thoth/guide 的 78 張牌（不含牌義，v30 D2）
 // 牌面點一下滿版放大（2026-12-05 使用者要求），和結果頁的今日旬牌同一個 CardZoomDialog：再點翻到背面看對應
+// 旁邊一棵小樹圖標出這張牌在生命之樹的哪條路徑或哪一站（2026-12-05 使用者：「有圖例嗎，有點抽象難懂」）；
+// 寬的時候在右邊一欄，手機上排到文字下面
 import { computed, ref } from 'vue'
 
 import CardZoomDialog from '../CardZoomDialog.vue'
 import ThothCorrespondence from './ThothCorrespondence.vue'
+import ThothMiniTree from './ThothMiniTree.vue'
 import { cardImageUrl } from '../../lib/cardStyle'
 import { correspondenceRows } from '../../lib/thoth/correspondence'
 import type { ThothGuideCard, ThothGuideResponse } from '../../types'
@@ -20,17 +23,20 @@ const zoomed = ref(false)
 </script>
 
 <template>
-  <section :id="`card-${card.slug}`" class="flex min-w-0 gap-3 border-t border-tint/20 pt-4">
+  <section
+    :id="`card-${card.slug}`"
+    class="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-tint/20 pt-4 sm:grid-cols-[4rem_minmax(0,1fr)_7.5rem]"
+  >
     <button
       v-if="image"
       type="button"
-      class="h-28 w-16 shrink-0 cursor-zoom-in shadow-md transition hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-hue"
+      class="h-28 w-16 cursor-zoom-in shadow-md transition hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-hue"
       :aria-label="`放大看${card.nameZh}`"
       @click="zoomed = true"
     >
       <img :src="image" width="350" height="600" decoding="async" :alt="card.nameZh" class="h-full w-full object-cover" />
     </button>
-    <div class="min-w-0 flex-1 space-y-1.5">
+    <div class="min-w-0 space-y-1.5" :class="image ? '' : 'col-span-2 sm:col-span-2'">
       <h3 class="font-serif text-subtitle font-bold text-ink">
         {{ card.nameZh }}<span v-if="card.title" class="ml-1.5 text-body font-normal text-ink-muted">{{ card.title.zh }}</span>
       </h3>
@@ -50,6 +56,7 @@ const zoomed = ref(false)
       </dl>
       <p v-if="card.keywords?.length" class="text-caption text-accent">{{ card.keywords.join('・') }}</p>
     </div>
+    <ThothMiniTree :path="card.path" :sephirah="card.sephirah" class="col-start-2 w-32 sm:col-start-auto sm:w-full" />
     <CardZoomDialog v-if="zoomed" :image="image" :name="card.nameZh" :reversed="false" :label="card.nameZh" :prompt="card.nameEn" @close="zoomed = false">
       <template #back>
         <ThothCorrespondence :card="card" :guide="guide" bare />
