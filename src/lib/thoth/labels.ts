@@ -13,6 +13,9 @@ import type {
   ThothRelationKind,
 } from '../../types'
 
+// 元素尊貴的每一組要標出是哪一種關係（交叉、路徑、對宮…）的牌陣；其他牌陣都是相鄰（結果頁與學習手冊的案例共用）
+export const DIGNITY_KIND_SPREADS = new Set(['celtic-cross', 'tree-of-life', 'zodiac-12'])
+
 // 問題步驟的問題類型（不含股市，3-7）；標籤和塔羅的一致
 export const THOTH_DOMAIN_OPTIONS: { value: ThothDomain | ''; label: string }[] = [
   { value: '', label: '自動判斷' },

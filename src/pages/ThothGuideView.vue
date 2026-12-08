@@ -3,6 +3,7 @@
 // - /thoth/guide 是第 0 章，/thoth/guide/:chapter 是其他章
 // - 章節文字在 src/content/thoth-guide/*.md；速查表與互動示範的資料來自後端公開的 /api/thoth/guide（D2）
 // - 資料還沒載到時文字照樣先顯示，表格與示範的位置放骨架；載入失敗只影響表格與示範
+// - 第 7 章「AI 解讀案例集」（2026-12-08）：[[reading:key]] 的資料另外從 /api/thoth/guide/readings 抓，只有讀到這一章才抓
 // - 版面是一本書（2026-12-04 使用者要求「寬版、同時顯示兩頁，像書一樣左右翻」，配色不必照網站的深色玻璃）：
 //   寬螢幕一次兩頁、左右翻（useBookPages），一章翻完接下一章；手機是單頁上下捲。書頁一律用和紙配色（style.css 的 .book-paper）
 // - 書籤、畫重點、筆記（2026-12-05 使用者要求，會員功能）：選字跳出四色螢光筆（ThothGuideNoteBar），點重點可換色、寫筆記、刪除；
@@ -20,10 +21,11 @@ import ThothMiniTree from '../components/thoth/ThothMiniTree.vue'
 import ThothGuideCase from '../components/thoth/ThothGuideCase.vue'
 import ThothGuideDemo from '../components/thoth/ThothGuideDemo.vue'
 import ThothGuideNoteBar from '../components/thoth/ThothGuideNoteBar.vue'
+import ThothGuideReading from '../components/thoth/ThothGuideReading.vue'
 import ThothGuideToc from '../components/thoth/ThothGuideToc.vue'
 import type { GuideNoteItem, GuidePanelTab, GuideTocItem } from '../components/thoth/ThothGuideToc.vue'
 import { AI_TABLE_CLASS, renderAiMarkdown } from '../lib/aiMarkdown'
-import { fetchThothGuide } from '../lib/api'
+import { fetchThothGuide, fetchThothGuideReadings } from '../lib/api'
 import { isLoggedIn } from '../lib/auth'
 import { confirmDialog } from '../lib/confirm'
 import { bookmarkAnchorOf, locateBookmark } from '../lib/thoth/guideBookmarks'
@@ -39,7 +41,7 @@ import { provideSectionNav } from '../lib/sectionNav'
 import type { SectionNavItem } from '../lib/sectionNav'
 import { useReloadScroll } from '../lib/useReloadScroll'
 import { pageQueryOf, spreadOfPageQuery, spreadPageLabel, spreadSnapshot, useBookPages } from '../lib/useBookPages'
-import type { GuideNote, GuideNoteAnchor, GuideNoteColor, JournalContent, ThothGuideResponse } from '../types'
+import type { GuideNote, GuideNoteAnchor, GuideNoteColor, JournalContent, ThothGuideReadingsResponse, ThothGuideResponse } from '../types'
 
 const route = useRoute()
 const router = useRouter()
@@ -105,8 +107,40 @@ async function load() {
   }
 }
 onMounted(load)
+
+// AI 解讀案例集（第 7 章）的案例：這一章有 [[reading:…]] 才抓（內容幾萬字，不和 /guide 一起抓）；抓過一次就留著
+const needsReadings = computed(() => segments.value.some((segment) => segment.type === 'reading'))
+const readings = ref<ThothGuideReadingsResponse | null>(null)
+const readingsStatus = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
+const readingsError = ref('')
+async function loadReadings() {
+  readingsStatus.value = 'loading'
+  readingsError.value = ''
+  try {
+    readings.value = await fetchThothGuideReadings()
+    readingsStatus.value = 'ready'
+  } catch (err) {
+    readingsError.value = err instanceof Error ? err.message : '讀取失敗'
+    readingsStatus.value = 'error'
+  }
+}
+watch(
+  needsReadings,
+  (needed) => {
+    if (needed && readingsStatus.value === 'idle') void loadReadings()
+  },
+  { immediate: true },
+)
+const readingByKey = computed(() => new Map((readings.value?.readings ?? []).map((item) => [item.key, item])))
+// 後端資料載入失敗（/guide 或案例）：章首一條訊息，重試只重抓失敗的那一份
+const dataFailed = computed(() => (hasDataSegments.value && status.value === 'error') || (needsReadings.value && readingsStatus.value === 'error'))
+const dataError = computed(() => (status.value === 'error' ? error.value : readingsError.value))
+function retryData() {
+  if (status.value === 'error') void load()
+  if (needsReadings.value && readingsStatus.value === 'error') void loadReadings()
+}
 // 章節文字與後端資料都到了：跳到網址的段落、從面板打開別章的重點，都要等這個
-const contentReady = computed(() => status.value === 'ready' && chapterReady.value)
+const contentReady = computed(() => status.value === 'ready' && chapterReady.value && (!needsReadings.value || readingsStatus.value === 'ready'))
 
 // ---- 書本翻頁（寬螢幕）----
 const viewport = ref<HTMLElement | null>(null)
@@ -154,7 +188,7 @@ watch(spread, (value) => {
   void router.replace({ query, hash: route.hash })
 })
 // 內容換了（換章、資料載到、切成書本模式）：重新觀察每一段的大小並量頁數
-watch([segments, guide, bookMode], () => nextTick(() => (book.observe(), book.measure())), { flush: 'post', immediate: true })
+watch([segments, guide, readings, bookMode], () => nextTick(() => (book.observe(), book.measure())), { flush: 'post', immediate: true })
 
 // 翻頁轉場（pageFlip）：書頁上疊一層放畫面複本，一張紙以書脊為軸翻過去
 const flipLayer = ref<HTMLElement | null>(null)
@@ -224,8 +258,11 @@ function jumpTo(el: HTMLElement) {
   book.settle()
   if (target !== spread.value) turnTo(target, target > spread.value ? 'next' : 'prev')
 }
+// 章節的小節標題：章節文字裡的 h2／h3，加上逐張說明的牌名。
+// 元件自己的標題（示範、案例裡的「元素關係」「今日星空」）不算，否則目錄每個案例底下都多出幾行一樣的（2026-12-08）
+const SECTION_HEADINGS = `${ANNOTATABLE} :is(h2, h3), section[id^="card-"] h3`
 function collectSections(): SectionNavItem[] {
-  const headings = Array.from(flow.value?.querySelectorAll<HTMLElement>('h2, h3') ?? [])
+  const headings = Array.from(flow.value?.querySelectorAll<HTMLElement>(SECTION_HEADINGS) ?? [])
   return headings.map((el) => ({ label: el.textContent?.trim() ?? '', level: el.tagName === 'H2' ? 1 : 2, go: () => jumpTo(el) }))
 }
 // 本章目錄（書邊的書籤）：打開時才量每一節在第幾頁、是不是正在看的跨頁
@@ -244,7 +281,7 @@ function toggleToc(tab: GuidePanelTab = 'toc') {
   panelTab.value = tab
   if (tocOpen.value) return
   const box = flow.value
-  const headings = Array.from(box?.querySelectorAll<HTMLElement>('h2, h3') ?? [])
+  const headings = Array.from(box?.querySelectorAll<HTMLElement>(SECTION_HEADINGS) ?? [])
   tocItems.value = headings.map((el) => {
     const page = bookMode.value && box ? pageOf(el, box) : null
     return {
@@ -273,7 +310,7 @@ function sectionByHash(hash: string) {
   if (!key || !box) return null
   return (
     Array.from(box.querySelectorAll<HTMLElement>('[id]')).find((el) => el.id === key) ??
-    Array.from(box.querySelectorAll<HTMLElement>('h2, h3')).find((el) => el.textContent?.trim() === key) ??
+    Array.from(box.querySelectorAll<HTMLElement>(SECTION_HEADINGS)).find((el) => el.textContent?.trim() === key) ??
     null
   )
 }
@@ -361,7 +398,7 @@ function applyMarks() {
 }
 // 只在本章重點的 id、顏色、筆記有變時重畫（加書籤、別章的重點改了不重畫整章）
 const highlightKey = computed(() => chapterHighlights.value.map((note) => `${note.id}:${note.color}:${note.note.slice(0, 30)}`).join('|'))
-watch([highlightKey, segments, guide, bookMode], () => nextTick(applyMarks), { flush: 'post', immediate: true })
+watch([highlightKey, segments, guide, readings, bookMode], () => nextTick(applyMarks), { flush: 'post', immediate: true })
 
 // 選字的工具列：create（選起一段字）、edit（點已畫的重點）、guest（沒登入）
 type BarRect = { top: number; bottom: number; left: number; right: number }
@@ -585,8 +622,8 @@ function pageBlocks(): PageBlock[] {
   if (blockCache && blockCache.version === marksVersion.value && blockCache.box === box) return blockCache.blocks
   const blocks: PageBlock[] = []
   let heading = ''
-  for (const el of box.querySelectorAll<HTMLElement>(`${BOOKMARK_BLOCKS}, h2, h3`)) {
-    if (el.matches('h2, h3')) heading = blockText(el)
+  for (const el of box.querySelectorAll<HTMLElement>(`${BOOKMARK_BLOCKS}, ${SECTION_HEADINGS}`)) {
+    if (el.matches(SECTION_HEADINGS)) heading = blockText(el)
     if (!el.matches(BOOKMARK_BLOCKS)) continue
     const text = blockText(el)
     if (!text) continue
@@ -855,15 +892,15 @@ const SIDE_TAB_TOP = ['top-8', 'top-[6.75rem]', 'top-[11.5rem]']
             </p>
             <!-- 速查表、示範、案例、逐張說明的資料（後端）沒載到：章首一條訊息就好，不要每個位置各一個錯誤框 -->
             <p
-              v-if="hasDataSegments && status === 'error'"
+              v-if="dataFailed"
               class="mb-4 flex break-inside-avoid flex-wrap items-center gap-3 border border-tint/15 p-4 text-body text-danger"
               role="alert"
             >
-              這一章的速查表、示範與牌的對應沒有載到：{{ error }}（文字照常可以讀）
+              {{ needsReadings ? '這一章的案例、圖與範例解讀' : '這一章的速查表、示範與牌的對應' }}沒有載到：{{ dataError }}（文字照常可以讀）
               <button
                 type="button"
                 class="cursor-pointer border border-tint/20 bg-tint/5 px-4 py-1.5 text-button text-ink transition hover:bg-tint/10 active:translate-y-[1px]"
-                @click="load"
+                @click="retryData"
               >
                 重試
               </button>
@@ -900,8 +937,27 @@ const SIDE_TAB_TOP = ['top-8', 'top-[6.75rem]', 'top-[11.5rem]']
                     :class="bookMode ? 'mb-3 break-inside-avoid break-after-avoid' : ''"
                   />
                 </template>
+                <!-- AI 解讀案例集：一個案例；太高放不進一頁，允許跨頁（同第 5 章的完整示範）。舊版後端沒有這個案例就不畫 -->
+                <template v-else-if="guide && segment.type === 'reading' && readingsStatus === 'ready'">
+                  <ThothGuideReading v-if="readingByKey.get(segment.key)" :item="readingByKey.get(segment.key)!" :guide="guide" :class="bookMode ? 'mb-4' : ''" />
+                </template>
+                <!-- 案例載入中：和收起時的案例同樣的形狀（問題、牌、元素關係、今日星空、範例解讀的按鈕） -->
+                <div
+                  v-else-if="segment.type === 'reading' && (status === 'loading' || readingsStatus === 'loading' || readingsStatus === 'idle')"
+                  class="space-y-4 border border-tint/20 p-3 sm:p-4"
+                  :class="bookMode ? 'mb-4' : ''"
+                >
+                  <SkeletonBlock class="h-6 w-3/5 rounded-none" />
+                  <SkeletonBlock class="h-4 w-24 rounded-none" />
+                  <div class="flex flex-wrap gap-2">
+                    <SkeletonBlock v-for="n in 3" :key="n" class="h-7 w-28 rounded-none" />
+                  </div>
+                  <SkeletonBlock class="h-24 w-full rounded-none" />
+                  <SkeletonBlock class="h-16 w-full rounded-none" />
+                  <SkeletonBlock class="h-11 w-36 rounded-none" />
+                </div>
                 <!-- 載入中：逐張說明的骨架和牌的條目同樣大小（牌面 16×28、牌名、三四行對應）；其他放一塊 -->
-                <template v-else-if="status === 'loading'">
+                <template v-else-if="status === 'loading' && segment.type !== 'reading'">
                   <div v-if="segment.type === 'card'" class="flex gap-3 border-t border-tint/20 pt-4" :class="bookMode ? 'mb-3 break-inside-avoid' : ''">
                     <SkeletonBlock class="h-28 w-16 shrink-0 rounded-none" />
                     <div class="min-w-0 flex-1 space-y-1.5">

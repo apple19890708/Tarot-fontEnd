@@ -10,7 +10,29 @@ const MAJOR_SLUGS = ['fool', 'magus', 'priestess', 'empress', 'emperor', 'hierop
 const RANKS = ['ace', '02', '03', '04', '05', '06', '07', '08', '09', '10', 'princess', 'prince', 'queen', 'knight']
 const ALL_SLUGS = [...MAJOR_SLUGS, ...['wands', 'cups', 'swords', 'disks'].flatMap((suit) => RANKS.map((rank) => `${suit}-${rank}`))]
 
+// 後端 GET /api/thoth/guide/readings 的案例（v31 計畫書第八節）
+const READING_KEYS = [
+  'single-quit', 'single-ex', 'single-grad-school',
+  'three-invest', 'three-credit', 'three-overseas',
+  'five-half-year', 'five-dating', 'five-new-team',
+  'celtic-layoff', 'celtic-reunion', 'celtic-shop',
+  'tree-exam', 'tree-family', 'tree-hometown',
+  'zodiac-new-year', 'zodiac-finance', 'zodiac-partner',
+]
+
 describe('學習手冊的章節切段', () => {
+  it('章節順序：解牌的技巧、AI 解讀案例集排在完整示範之後、速查表之前（和後端 GuideNote 的章節清單一致），章號連續', () => {
+    expect(GUIDE_CHAPTERS.map((chapter) => chapter.slug)).toEqual(['start', 'elements', 'cards', 'tree', 'zodiac', 'example', 'practice', 'ai-readings', 'reference'])
+    expect(GUIDE_CHAPTERS.map((chapter) => chapter.number)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+  })
+
+  it('每章 Markdown 的 # 標題章號和章節清單一致', async () => {
+    for (const chapter of GUIDE_CHAPTERS) {
+      const heading = /^# 第 (\d) 章/m.exec(await loadChapterMarkdown(chapter))
+      expect(Number(heading?.[1]), chapter.slug).toBe(chapter.number)
+    }
+  })
+
   it('拿掉註解與第一個 # 標題，標記切成元件段', () => {
     const md = '<!-- 撰寫說明 -->\n\n# 第 1 章\n\n前言\n\n[[table:planets]]\n\n## 小節\n\n內文\n\n  [[demo:tree]]  \n'
     expect(splitGuideSegments(md)).toEqual([
@@ -49,6 +71,7 @@ describe('學習手冊的章節切段', () => {
     const demos = new Set(['element-picker', 'correspondence', 'tree', 'zodiac', 'example'])
     const cases: string[] = []
     const cards: string[] = []
+    const readings: string[] = []
     for (const chapter of GUIDE_CHAPTERS) {
       const segments = splitGuideSegments(await loadChapterMarkdown(chapter))
       expect(segments.length, chapter.slug).toBeGreaterThan(0)
@@ -58,6 +81,10 @@ describe('學習手冊的章節切段', () => {
         if (segment.type === 'case') cases.push(segment.key)
         if (segment.type === 'card') cards.push(segment.key)
         if (segment.type === 'tree') expect(treeMarkerOf(segment.key), `${chapter.slug}:${segment.key}`).not.toBeNull()
+        if (segment.type === 'reading') {
+          expect(chapter.slug, segment.key).toBe('ai-readings')
+          readings.push(segment.key)
+        }
       }
     }
     // 案例練習：每個面向 3 個、共 15 個，key 和後端 guide.js 的 CASES 一致，不重複
@@ -66,6 +93,8 @@ describe('學習手冊的章節切段', () => {
     expect(cases.every((key) => key.startsWith('case-'))).toBe(true)
     // 逐張說明（第 2 章）：78 張各一次，slug 和後端 cards.js 一致
     expect([...cards].sort()).toEqual([...ALL_SLUGS].sort())
+    // AI 解讀案例集（第 7 章）：18 個案例各一次，順序和 key 照後端 guideReadings.js 的 READING_CASES
+    expect(readings).toEqual(READING_KEYS)
   })
 })
 

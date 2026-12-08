@@ -4,6 +4,7 @@ import type {
   GuideNoteCreate,
   GuideNotePatch,
   ThothCardsResponse,
+  ThothGuideReadingsResponse,
   ThothGuideResponse,
   ThothNarrateRequest,
   ThothNarrationCheck,
@@ -50,6 +51,20 @@ export function fetchThothGuide() {
     })
   }
   return thothGuideCache
+}
+
+// 學習手冊「AI 解讀案例集」（v31，2026-12-08）：公開，只在讀到那一章時才抓；內容固定，載過一次就留著，失敗時不留
+// 版本：後端案例內容改版時加 1（後端快取 5 分鐘＋ETag）
+const GUIDE_READINGS_VERSION = 1
+let thothGuideReadingsCache: Promise<ThothGuideReadingsResponse> | null = null
+export function fetchThothGuideReadings() {
+  if (!thothGuideReadingsCache) {
+    thothGuideReadingsCache = request<ThothGuideReadingsResponse>(`/api/thoth/guide/readings?v=${GUIDE_READINGS_VERSION}`).catch((error) => {
+      thothGuideReadingsCache = null
+      throw error
+    })
+  }
+  return thothGuideReadingsCache
 }
 
 export function fetchThothSpreads() {

@@ -6,10 +6,11 @@
 // - case：案例練習的牌與圖（第 1～4 章文末，後端 guide.js 的 CASES）
 // - card：逐張說明的牌名、牌面與對應（第 2 章，key 是牌的 slug；說明文字接在後面）
 // - tree：小生命之樹（第 3 章逐條路徑、逐個質點），key 是 path-11～path-32 或 sephirah-1～sephirah-10；不需要後端資料
+// - reading：AI 解讀案例集的一個案例（第 7 章，key 是後端 /api/thoth/guide/readings 的 key）：牌、圖與範例解讀
 
 export interface GuideChapter {
   slug: string
-  // 第幾章（0～7）
+  // 第幾章（0～8）
   number: number
   title: string
   // 章節目錄與 SEO 描述用的一句話
@@ -24,7 +25,9 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
   { slug: 'zodiac', number: 4, title: '黃道輪怎麼看', summary: '星座、行星與行星落在星座、相位、今日星空與本命旬' },
   { slug: 'example', number: 5, title: '完整示範', summary: '用一組牌從頭讀到尾，附一篇 AI 解讀寫法的範例' },
   { slug: 'practice', number: 6, title: '解牌的技巧', summary: '問題怎麼問、先看整體再看單張、牌說法打架時怎麼辦、常見誤會與練習方法' },
-  { slug: 'reference', number: 7, title: '牌陣與速查表', summary: '六種牌陣與各自的位置、十二宮、速查表與名詞小辭典' },
+  // 2026-12-08 使用者要求「做一章節，用 AI 解答各種案例集合」：排在完整示範、解牌的技巧之後、速查表之前（slug 順序和後端 GuideNote 的章節清單一致）
+  { slug: 'ai-readings', number: 7, title: 'AI 解讀案例集', summary: '六種牌陣共 18 個案例，先自己讀，再對照網站撰寫的範例解讀' },
+  { slug: 'reference', number: 8, title: '牌陣與速查表', summary: '六種牌陣與各自的位置、十二宮、速查表與名詞小辭典' },
 ]
 
 // 檔名以兩位數章號開頭（00-start.md），照章號對到內容。
@@ -59,8 +62,9 @@ export type GuideSegment =
   | { type: 'case'; key: string }
   | { type: 'card'; key: string }
   | { type: 'tree'; key: string }
+  | { type: 'reading'; key: string }
 
-const MARKER = /^\[\[(table|demo|case|card|tree):([a-z0-9-]+)\]\]$/
+const MARKER = /^\[\[(table|demo|case|card|tree|reading):([a-z0-9-]+)\]\]$/
 
 /**
  * 把章節 Markdown 切成文字段與元件段。

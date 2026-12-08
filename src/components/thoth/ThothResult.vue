@@ -20,6 +20,7 @@ import ThothCorrespondence from './ThothCorrespondence.vue'
 import TreeOfLifeDiagram from './TreeOfLifeDiagram.vue'
 import ZodiacWheel from './ZodiacWheel.vue'
 import { cardImageUrl } from '../../lib/cardStyle'
+import { DIGNITY_KIND_SPREADS } from '../../lib/thoth/labels'
 import { strongPathsOf, treeMarksOf, zodiacAspectsOf, zodiacMarksOf } from '../../lib/thoth/marks'
 import { decanPartLabel } from '../../lib/thoth/sky'
 import { SIGN_KEYS, SIGN_LABELS } from '../../lib/thoth/zodiac'
@@ -67,8 +68,7 @@ const analysis = computed(() => props.reading.analysis)
 const sections = computed(() => props.reading.text?.sections ?? [])
 const cardById = computed(() => new Map(props.cards.map((card) => [card.id, card])))
 const isCeltic = computed(() => props.reading.spread.key === 'celtic-cross')
-// 關係不只是「相鄰」的牌陣：元素關係列每組要標種類（交叉、路徑、對宮…）
-const KIND_SPREADS = new Set(['celtic-cross', 'tree-of-life', 'zodiac-12'])
+// 關係不只是「相鄰」的牌陣：元素關係列每組要標種類（交叉、路徑、對宮…），見 labels 的 DIGNITY_KIND_SPREADS
 
 // 抽到的牌加上單張牌陣的今日旬牌：排列圖、樹圖、黃道輪都一起畫
 type Entry = { key: string; position: ThothSpreadPosition; card: ThothReadingCardRef; index: number | null }
@@ -238,7 +238,7 @@ function openSkyCard(slug: string) {
       :cards="reading.cards"
       :dignity="analysis.dignity"
       :companion="reading.companion ? { label: reading.companion.position.label, card: reading.companion.card } : null"
-      :show-kind="KIND_SPREADS.has(reading.spread.key)"
+      :show-kind="DIGNITY_KIND_SPREADS.has(reading.spread.key)"
     />
 
     <div class="grid min-w-0 gap-4 @3xl:grid-cols-2">

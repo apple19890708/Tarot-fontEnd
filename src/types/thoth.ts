@@ -265,6 +265,37 @@ export interface ThothGuideResponse {
   cases?: Record<string, { facet: ThothGuideCaseFacet; reading: ThothReadingResponse }>
 }
 
+// ---- GET /api/thoth/guide/readings（v31 學習手冊「AI 解讀案例集」，2026-12-08）----
+// 網站撰寫的範例解讀（Claude 照 AI 解讀的寫法手寫，不是 AI 輸出），頁面一定要標明 notice
+export interface ThothGuideReadingSource {
+  // dignity／elements／astrology／aspects／tree／courts／sky／birth／spread
+  rule: string
+  // 規則的中文名稱（元素尊貴、今日星空…）
+  label: string
+  text: string
+}
+
+export interface ThothGuideSampleNarration {
+  kind: 'sample'
+  label: string
+  // Markdown，和 AI 解讀同一種格式
+  text: string
+  sources: ThothGuideReadingSource[]
+}
+
+export interface ThothGuideReadingCase {
+  key: string
+  // 和 /readings/draw 的回應同形狀；牌只有 id、slug、名稱、圖（對應資料用 /guide 的 cards）
+  reading: ThothReadingResponse
+  narration: ThothGuideSampleNarration
+}
+
+export interface ThothGuideReadingsResponse {
+  // 「範例解讀（網站撰寫，示範 AI 解讀的寫法）」
+  notice: string
+  readings: ThothGuideReadingCase[]
+}
+
 // ---- GET /api/thoth/spreads（3-13）----
 // dignity：相鄰兩張比元素尊貴；凱爾特十字沿用塔羅的 crossing、depth、contrast、projection、arc；
 // 生命之樹牌陣是 path（樹上有路徑相連的兩個質點），黃道十二宮牌陣的對宮是 opposition（階段 6）
