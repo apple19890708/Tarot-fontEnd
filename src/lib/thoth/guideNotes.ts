@@ -1,7 +1,8 @@
 // 學習手冊的書籤、畫重點與筆記的狀態（2026-12-05，會員功能）。
 // 全站共用一份：登入後載一次全部章節的（一個人最多 2000 筆，量很小），登出就清掉；
 // 新增、修改、刪除等後端回應了才改清單（不做樂觀更新：失敗時畫面不會先畫上又消失）
-import { ref, watch } from 'vue'
+import { effectScope, ref, watch } from 'vue'
+import type { EffectScope } from 'vue'
 
 import { createGuideNote, deleteGuideNote, fetchGuideNotes, updateGuideNote } from '../api'
 import { isLoggedIn } from '../auth'
@@ -51,19 +52,25 @@ async function load() {
   }
 }
 
-let watching = false
+// 登入狀態的監看只建一次，放在獨立的 effectScope（detached）：
+// 在元件的 setup 裡直接 watch 的話，監看跟著第一次用到的元件（學習手冊頁）卸載就停了，
+// 之後在別頁登入、登出都不會重載或清掉（2026-12-08 審查：訪客選字後去登入，回來筆記沒載；登出後上一個人的重點還在）
+let scope: EffectScope | null = null
 function start() {
-  if (watching) return
-  watching = true
-  watch(
-    isLoggedIn,
-    (loggedIn) => {
-      loadId += 1
-      if (loggedIn) return void load()
-      notes.value = []
-      status.value = 'idle'
-    },
-    { immediate: true },
+  if (scope) return
+  scope = effectScope(true)
+  scope.run(() =>
+    watch(
+      isLoggedIn,
+      (loggedIn) => {
+        loadId += 1
+        if (loggedIn) return void load()
+        notes.value = []
+        status.value = 'idle'
+        error.value = ''
+      },
+      { immediate: true },
+    ),
   )
 }
 

@@ -1,7 +1,8 @@
 // 學習手冊的畫重點：用「引用的文字＋前後各一小段」記位置、再找回原處（2026-12-05 使用者要求書籤、畫重點、筆記）。
 // 手冊內容會改、書本模式的頁碼隨螢幕寬度變，所以不記段落編號或頁碼（W3C TextQuoteSelector 的作法）：
 // - anchorOf：從整章的文字與選取的起訖位置，切出要存的 quote／prefix／suffix
-// - locateAnchor：在（可能改過的）整章文字裡找回位置；同樣的字出現好幾次時，比前後文最像的那一處；找不到回 null
+// - locateAnchor：在（可能改過的）整章文字裡找回位置；同樣的字出現好幾次時，比前後文最像的那一處；
+//   短的或重複的引用，前後文要對上一定字數，對不上（原文改過）回 null
 // - 下半部是 DOM：收集可畫重點的文字節點、把選取範圍換成整章文字的位置、把一段位置包成 <mark>
 import type { GuideNoteAnchor } from '../../types'
 
@@ -30,17 +31,33 @@ function commonHead(a: string, b: string) {
   return n
 }
 
+// 引用的字少於這個長度算「短」：短的字在章節裡很容易碰巧出現在別處
+export const SHORT_QUOTE = 8
+// 短的、或出現好幾次的引用，前後文至少要對上這麼多字才算找到（前後文本來就比這短時，要全部對上）
+export const MIN_CONTEXT_SCORE = 8
+
+/**
+ * 找回引用的位置。
+ * - 引用夠長、整章只出現一次：直接用（前後文改過也算，手冊改字不會讓重點不見）
+ * - 引用很短，或出現好幾次：取前後文最像的那一處，但對上的字數要達到 MIN_CONTEXT_SCORE；
+ *   達不到代表原文改過、這幾個字只是碰巧出現在別處，回 null（清單標「原文改過了」，不要畫錯地方）
+ */
 export function locateAnchor(text: string, anchor: GuideNoteAnchor): { start: number; end: number } | null {
   const { quote, prefix, suffix } = anchor
   if (!quote) return null
   let best: { start: number; score: number } | null = null
+  let count = 0
   for (let at = text.indexOf(quote); at >= 0; at = text.indexOf(quote, at + 1)) {
+    count += 1
     const before = text.slice(Math.max(0, at - prefix.length), at)
     const after = text.slice(at + quote.length, at + quote.length + suffix.length)
     const score = commonTail(before, prefix) + commonHead(after, suffix)
     if (!best || score > best.score) best = { start: at, score }
   }
-  return best ? { start: best.start, end: best.start + quote.length } : null
+  if (!best) return null
+  const needContext = count > 1 || quote.length < SHORT_QUOTE
+  if (needContext && best.score < Math.min(MIN_CONTEXT_SCORE, prefix.length + suffix.length)) return null
+  return { start: best.start, end: best.start + quote.length }
 }
 
 // ---- DOM ----

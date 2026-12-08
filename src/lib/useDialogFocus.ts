@@ -50,6 +50,8 @@ export function useDialogFocus(
     const root = container.value
     if (!root) return
     if (event.key === 'Escape' && options.onEscape) {
+      // 注音、倉頡選字中按 Esc 是取消選字，不是關彈窗（2026-12-08 審查：筆記打到一半按 Esc 整個關掉）
+      if (event.isComposing || event.keyCode === 229) return
       // 彈窗裡有展開中的下拉／選單（aria-haspopup 或 combobox 且 aria-expanded="true"，例如 SelectField、
       // 股票搜尋的候選、個股分析的「跳到段落」）：這次 Esc 交給它自己收起，彈窗不關。
       // 這裡是 window 的 capture，比彈窗裡元件自己的 keydown 先執行，不先讓開的話下拉還沒收起整個彈窗就關了。

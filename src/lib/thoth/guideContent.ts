@@ -27,18 +27,29 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
   { slug: 'reference', number: 7, title: '牌陣與速查表', summary: '六種牌陣與各自的位置、十二宮、速查表與名詞小辭典' },
 ]
 
-// 檔名以兩位數章號開頭（00-start.md），照章號對到內容
-const RAW = import.meta.glob('../../content/thoth-guide/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-const RAW_BY_NUMBER = new Map(
-  Object.entries(RAW).map(([path, text]) => [Number(/\/(\d{2})-[^/]+\.md$/.exec(path)?.[1]), text]),
-)
+// 檔名以兩位數章號開頭（00-start.md），照章號對到內容。
+// 一章一個 chunk，打開那一章才載（2026-12-08 審查：原本 eager 把七章約 144 KB 全包進學習手冊頁的 chunk）
+const RAW = import.meta.glob('../../content/thoth-guide/*.md', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>
+const RAW_BY_NUMBER = new Map(Object.entries(RAW).map(([path, load]) => [Number(/\/(\d{2})-[^/]+\.md$/.exec(path)?.[1]), load]))
+// 載過的章不再載；失敗的不留（下次重試）
+const cache = new Map<number, Promise<string>>()
 
 export function chapterBySlug(slug: string | undefined) {
   return GUIDE_CHAPTERS.find((chapter) => chapter.slug === slug) ?? null
 }
 
-export function chapterMarkdown(chapter: GuideChapter) {
-  return RAW_BY_NUMBER.get(chapter.number) ?? ''
+/** 章節全文（Markdown）。沒有這一章的檔案回空字串 */
+export function loadChapterMarkdown(chapter: GuideChapter): Promise<string> {
+  const cached = cache.get(chapter.number)
+  if (cached) return cached
+  const load = RAW_BY_NUMBER.get(chapter.number)
+  if (!load) return Promise.resolve('')
+  const pending = load().catch((err: unknown) => {
+    cache.delete(chapter.number)
+    throw err
+  })
+  cache.set(chapter.number, pending)
+  return pending
 }
 
 export type GuideSegment =

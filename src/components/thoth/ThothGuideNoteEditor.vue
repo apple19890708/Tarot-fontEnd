@@ -3,11 +3,15 @@
 // 有編輯工具（使用者要求「筆記要有編輯工具」）：粗體、斜體、刪除線、標示、小標題、清單、編號、引用，
 // 用占卜日記同一套 Tiptap 設定（lib/journalEditor），後端用同一份白名單驗（services/journalContent.js）。
 // 工具列一直顯示在上面（不靠選字跳出），Markdown 快捷鍵（# - 1. >）照樣能用。
-// 清空再儲存＝拿掉筆記（重點本身留著）。Esc、取消、點背景都是不存就關；儲存中不能關
+// 清空再儲存＝拿掉筆記（重點本身留著）。Esc、取消、點背景都是不存就關；儲存中不能關。
+// 內容改過時關閉要先確認（2026-12-08 審查）；點背景要按下與放開都在背景上才算（選字拖出去不算）；
+// 選字中（注音）的 Esc 交給輸入法（useDialogFocus）。有沒有改過也告訴外層（dirty），換章前要確認
 import type { Editor } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { computed, onBeforeUnmount, ref } from 'vue'
 
+import { backdropClose } from '../../lib/backdropClose'
+import { confirmDialog } from '../../lib/confirm'
 import { journalExtensions } from '../../lib/journalEditor'
 import { useDialogFocus } from '../../lib/useDialogFocus'
 import { useScrollLock } from '../../lib/useScrollLock'
@@ -17,10 +21,13 @@ const NOTE_MAX = 2000
 
 const props = defineProps<{ quote: string; initial: JournalContent | null; busy?: boolean; error?: string }>()
 // null＝沒有筆記（全部清空）
-const emit = defineEmits<{ save: [content: JournalContent | null]; close: [] }>()
+const emit = defineEmits<{ save: [content: JournalContent | null]; close: []; dirty: [dirty: boolean] }>()
 
 const panelEl = ref<HTMLElement | null>(null)
 const length = ref(0)
+// 打開時的內容（JSON 字串），比對有沒有改過
+let baseline = ''
+const dirty = ref(false)
 // 工具列的按下狀態要跟著游標更新
 const tick = ref(0)
 // 純文字字數：段落之間算一個換行，和後端整理出的純文字（services/journalContent.js）一致
@@ -54,9 +61,12 @@ const editor = useEditor({
   },
   onCreate: ({ editor: current }) => {
     length.value = plainLength(current)
+    baseline = JSON.stringify(current.getJSON())
   },
   onUpdate: ({ editor: current }) => {
     length.value = plainLength(current)
+    const changed = JSON.stringify(current.getJSON()) !== baseline
+    if (changed !== dirty.value) emit('dirty', (dirty.value = changed))
   },
   onTransaction: () => {
     tick.value += 1
@@ -100,9 +110,19 @@ const isActive = (tool: Tool) => {
   return tool.active()
 }
 
-function close() {
-  if (!props.busy) emit('close')
+// 改過的內容關掉前先問；確認視窗開著時不重複問
+let asking = false
+async function close() {
+  if (props.busy || asking) return
+  if (dirty.value) {
+    asking = true
+    const ok = await confirmDialog({ title: '筆記還沒存', message: '剛寫的內容會不見。', confirmText: '不存，關閉', cancelText: '繼續寫', danger: true })
+    asking = false
+    if (!ok) return void editor.value?.commands.focus()
+  }
+  emit('close')
 }
+const backdrop = backdropClose(() => void close())
 function save() {
   const current = editor.value
   if (!current || props.busy || tooLong.value) return
@@ -117,7 +137,7 @@ useDialogFocus(panelEl, { initialFocus: editorDom, onEscape: close })
 
 <template>
   <Teleport to="body">
-    <div class="fixed inset-0 z-[55] flex items-center justify-center bg-overlay p-4" @click.self="close">
+    <div class="fixed inset-0 z-[55] flex items-center justify-center bg-overlay p-4" @pointerdown="backdrop.pointerdown" @click="backdrop.click">
       <div
         ref="panelEl"
         role="dialog"

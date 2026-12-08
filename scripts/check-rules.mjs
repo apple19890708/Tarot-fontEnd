@@ -122,6 +122,15 @@ const RULES = [
     message: 'line-clamp-* 自己就是 display:-webkit-box，不要再加 block／flex（會蓋掉、截斷失效）。單行用 truncate。',
   },
   {
+    // 例：學習手冊的筆記編輯器用 @click.self 點背景關閉，在筆記裡選字、拖到背景才放開，
+    // 瀏覽器把 click 發在背景上，彈窗就關了、筆記白寫（2026-12-08 審查）
+    id: 'backdrop-click-self',
+    level: 'warn',
+    files: /\.vue$/,
+    pattern: /@click\.self=/g,
+    message: '點背景關閉改用 lib/backdropClose（@pointerdown="backdrop.pointerdown" @click="backdrop.click"）：按下與放開都在背景上才關。',
+  },
+  {
     id: 'explicit-any',
     level: 'warn',
     files: /\.(ts|vue)$/,

@@ -5,6 +5,7 @@
 import { computed, ref } from 'vue'
 
 import JournalContentView from '../journal/JournalContentView.vue'
+import { backdropClose } from '../../lib/backdropClose'
 import { noteContentOf } from '../../lib/thoth/guideNotes'
 import { useDialogFocus } from '../../lib/useDialogFocus'
 import { useScrollLock } from '../../lib/useScrollLock'
@@ -19,12 +20,14 @@ const content = computed(() => noteContentOf(props.note))
 const updated = computed(() => new Date(props.note.updatedAt).toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' }))
 
 useScrollLock()
+// 按下與放開都在背景上才關（在筆記裡選字拖出去放開不算）
+const backdrop = backdropClose(() => emit('close'))
 useDialogFocus(panelEl, { initialFocus: closeEl, onEscape: () => emit('close') })
 </script>
 
 <template>
   <Teleport to="body">
-    <div class="fixed inset-0 z-[55] flex items-center justify-center bg-overlay p-4" @click.self="emit('close')">
+    <div class="fixed inset-0 z-[55] flex items-center justify-center bg-overlay p-4" @pointerdown="backdrop.pointerdown" @click="backdrop.click">
       <div
         ref="panelEl"
         role="dialog"

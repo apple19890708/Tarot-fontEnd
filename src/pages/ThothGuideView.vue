@@ -8,8 +8,11 @@
 // - 書籤、畫重點、筆記（2026-12-05 使用者要求，會員功能）：選字跳出四色螢光筆（ThothGuideNoteBar），點重點可換色、寫筆記、刪除；
 //   書上緣的紅色緞帶把這個跨頁加入書籤（手機是左下角的「書籤」）；書的左緣三張書籤打開目錄／書籤／重點的面板（ThothGuideToc）。
 //   位置用引用的文字記（lib/thoth/textAnchor），只畫在章節文字與速查表上
+// - 2026-12-08 審查修正：章節全文一章一個 chunk、換章才載（guideContent）；資料載入失敗只在章首放一條訊息；
+//   書籤記前一段與小節標題（lib/thoth/guideBookmarks）；換章時筆記編輯器還開著要先問；方向鍵在彈窗、筆記裡不翻頁；
+//   換螢幕寬度（含書本⇄單頁）回到原本看的那一段；重點整章只收一次文字、由後往前包
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 
 import SkeletonBlock from '../components/SkeletonBlock.vue'
 import ThothGuideCardEntry from '../components/thoth/ThothGuideCardEntry.vue'
@@ -23,7 +26,9 @@ import { AI_TABLE_CLASS, renderAiMarkdown } from '../lib/aiMarkdown'
 import { fetchThothGuide } from '../lib/api'
 import { isLoggedIn } from '../lib/auth'
 import { confirmDialog } from '../lib/confirm'
-import { GUIDE_CHAPTERS, chapterBySlug, chapterMarkdown, splitGuideSegments, treeMarkerOf } from '../lib/thoth/guideContent'
+import { bookmarkAnchorOf, locateBookmark } from '../lib/thoth/guideBookmarks'
+import type { BookmarkBlock } from '../lib/thoth/guideBookmarks'
+import { GUIDE_CHAPTERS, chapterBySlug, loadChapterMarkdown, splitGuideSegments, treeMarkerOf } from '../lib/thoth/guideContent'
 import { NOTE_COLOR_CLASS, noteContentOf, useGuideNotes } from '../lib/thoth/guideNotes'
 import { guideTableMarkdown } from '../lib/thoth/guideTables'
 import { ANNOTATABLE, QUOTE_MAX, anchorOf, clearMarks, collectText, locateAnchor, rangeToOffsets, wrapOffsets } from '../lib/thoth/textAnchor'
@@ -47,14 +52,42 @@ const next = computed(() => GUIDE_CHAPTERS[chapterIndex.value + 1] ?? null)
 const chapterPath = (slug: string) => (slug === 'start' ? '/thoth/guide' : `/thoth/guide/${slug}`)
 const chapterLabel = (number: number) => (number === 0 ? '序' : `第 ${number} 章`)
 
+// 章節全文：一章一個 chunk，打開那一章才載（guideContent）；載到前放段落形狀的骨架
+const chapterText = ref<{ slug: string; markdown: string } | null>(null)
+const chapterStatus = ref<'loading' | 'ready' | 'error'>('loading')
+let chapterLoadId = 0
+async function loadChapter() {
+  const target = chapter.value
+  const id = ++chapterLoadId
+  chapterStatus.value = 'loading'
+  try {
+    const markdown = await loadChapterMarkdown(target)
+    if (id !== chapterLoadId) return
+    chapterText.value = { slug: target.slug, markdown }
+    chapterStatus.value = 'ready'
+    // 下一章先在背景載好，翻到章末接下一章時不用等
+    const following = GUIDE_CHAPTERS[GUIDE_CHAPTERS.indexOf(target) + 1]
+    if (following) void loadChapterMarkdown(following).catch(() => undefined)
+  } catch {
+    if (id !== chapterLoadId) return
+    chapterStatus.value = 'error'
+  }
+}
+watch(() => chapter.value.slug, loadChapter, { immediate: true })
+const chapterReady = computed(() => chapterStatus.value === 'ready' && chapterText.value?.slug === chapter.value.slug)
+
 // 文字段先轉成 HTML；表格段等資料載到才組
 const segments = computed(() =>
-  splitGuideSegments(chapterMarkdown(chapter.value)).map((segment, index) => ({
-    ...segment,
-    id: `${chapter.value.slug}-${index}`,
-    html: segment.type === 'markdown' ? renderAiMarkdown(segment.text) : '',
-  })),
+  chapterReady.value
+    ? splitGuideSegments(chapterText.value!.markdown).map((segment, index) => ({
+        ...segment,
+        id: `${chapter.value.slug}-${index}`,
+        html: segment.type === 'markdown' ? renderAiMarkdown(segment.text) : '',
+      }))
+    : [],
 )
+// 這一章有沒有要等後端資料的段（速查表、示範、案例、逐張說明）：載入失敗的訊息只在有的章出現
+const hasDataSegments = computed(() => segments.value.some((segment) => segment.type !== 'markdown'))
 
 const guide = ref<ThothGuideResponse | null>(null)
 const status = ref<'loading' | 'ready' | 'error'>('loading')
@@ -72,6 +105,8 @@ async function load() {
   }
 }
 onMounted(load)
+// 章節文字與後端資料都到了：跳到網址的段落、從面板打開別章的重點，都要等這個
+const contentReady = computed(() => status.value === 'ready' && chapterReady.value)
 
 // ---- 書本翻頁（寬螢幕）----
 const viewport = ref<HTMLElement | null>(null)
@@ -131,8 +166,11 @@ function turnTo(target: number, direction: FlipDirection) {
   const box = flow.value
   // 只複製看得到的那兩頁（章節很長時整章複製會卡），見 spreadSnapshot
   const prototype = box ? (host: HTMLElement) => spreadSnapshot(source, box, host) : undefined
-  void flipPage(layer, source, direction, apply, { prototype })
+  flipping = true
+  void flipPage(layer, source, direction, apply, { prototype }).finally(() => (flipping = false))
 }
+// 翻頁轉場還在播：方向鍵不接著翻（按住不放也不會連翻）
+let flipping = false
 
 function nextSpread() {
   book.settle()
@@ -148,19 +186,24 @@ function prevSpread() {
 // 手機（上下捲動）重新整理後回到原本捲到的位置；書本模式靠網址的 ?page=N，不用這個。
 // 帶 #段落 的網址由 revealHash 負責，不還原
 useReloadScroll(() => route.path, {
-  ready: () => status.value === 'ready',
+  ready: () => contentReady.value,
   enabled: () => !bookMode.value && !route.hash,
 })
 
-// 鍵盤左右鍵翻頁（輸入框裡不攔）
+// 鍵盤左右鍵翻頁。不攔的情況（2026-12-08 審查）：
+// - 彈窗開著（筆記、看筆記、確認、放大的牌、目錄面板，都有 aria-modal）
+// - 焦點在輸入框、對話框裡，或在筆記內容裡（含唯讀的 Tiptap，方向鍵是移動游標）
+// 按住不放（repeat）、上一次翻頁還在播：不接著翻
 function onKeydown(event: KeyboardEvent) {
   if (!bookMode.value || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+  if (document.querySelector('[aria-modal="true"]')) return
   const target = event.target
-  if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return
-  if (event.key === 'ArrowRight') nextSpread()
-  else if (event.key === 'ArrowLeft') prevSpread()
-  else return
+  if (target instanceof Element && target.closest('input, textarea, select, [contenteditable], .ProseMirror, [role="dialog"], [role="alertdialog"]')) return
   event.preventDefault()
+  if (event.repeat || flipping) return
+  if (event.key === 'ArrowRight') nextSpread()
+  else prevSpread()
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
@@ -243,9 +286,9 @@ function revealHash() {
   book.goTo(spreadOf(el, box))
 }
 watch(
-  [() => route.hash, () => chapter.value.slug, status],
+  [() => route.hash, () => chapter.value.slug, contentReady],
   () => {
-    if (status.value === 'ready' && route.hash) void nextTick(revealHash)
+    if (contentReady.value && route.hash) void nextTick(revealHash)
   },
   { flush: 'post', immediate: true },
 )
@@ -291,11 +334,14 @@ function applyMarks() {
   if (!box) return
   for (const button of box.querySelectorAll(NOTE_VIEW)) button.remove()
   clearMarks(box, MARK)
-  for (const note of chapterHighlights.value) {
-    // 每包一段文字節點就會被切開，下一段重新收集
-    const map = collectText(box)
-    const found = locateAnchor(map.text, note)
-    if (!found) continue
+  // 整章的文字只收一次（第 2 章很長，每一段重點各收一次會卡）。
+  // 包 <mark> 會切開文字節點：從最後面那段往前包，前面各段在 map 裡的位置才不會跑掉
+  const map = collectText(box)
+  const placed = chapterHighlights.value
+    .map((note) => ({ note, found: locateAnchor(map.text, note) }))
+    .filter((item): item is { note: GuideNote; found: { start: number; end: number } } => item.found !== null)
+    .sort((a, b) => b.found.start - a.found.start)
+  for (const { note, found } of placed) {
     const marks = wrapOffsets(map, found.start, found.end, () => {
       const mark = document.createElement('mark')
       mark.dataset.noteId = note.id
@@ -313,7 +359,9 @@ function applyMarks() {
   }
   marksVersion.value += 1
 }
-watch([chapterHighlights, segments, guide, bookMode], () => nextTick(applyMarks), { flush: 'post', immediate: true })
+// 只在本章重點的 id、顏色、筆記有變時重畫（加書籤、別章的重點改了不重畫整章）
+const highlightKey = computed(() => chapterHighlights.value.map((note) => `${note.id}:${note.color}:${note.note.slice(0, 30)}`).join('|'))
+watch([highlightKey, segments, guide, bookMode], () => nextTick(applyMarks), { flush: 'post', immediate: true })
 
 // 選字的工具列：create（選起一段字）、edit（點已畫的重點）、guest（沒登入）
 type BarRect = { top: number; bottom: number; left: number; right: number }
@@ -448,21 +496,31 @@ function removeFromBar() {
   if (barNote.value) void removeNote(barNote.value)
 }
 
-// 筆記：寫在新的一段重點（還沒畫）或已畫的重點上
-const editor = ref<{ quote: string; initial: JournalContent | null; noteId?: string; anchor?: GuideNoteAnchor } | null>(null)
+// 筆記：寫在新的一段重點（還沒畫）或已畫的重點上。
+// 章節記在打開的當下（2026-12-08 審查：兩個網址共用同一個頁面元件，儲存時才讀目前的章，換章後存會存到別章）
+const editor = ref<{ chapter: string; quote: string; initial: JournalContent | null; noteId?: string; anchor?: GuideNoteAnchor } | null>(null)
 const editorBusy = ref(false)
 const editorError = ref('')
+// 編輯器裡的內容改過了（編輯器告訴我們）：換章、離開前要先問
+const editorDirty = ref(false)
 function openEditor() {
   const current = bar.value
   if (!current || barError.value.startsWith('一次最多')) return
-  if (current.mode === 'create' && current.anchor) editor.value = { quote: current.anchor.quote, initial: null, anchor: current.anchor }
-  else if (barNote.value) editNote(barNote.value)
+  if (current.mode === 'create' && current.anchor) {
+    editor.value = { chapter: chapter.value.slug, quote: current.anchor.quote, initial: null, anchor: current.anchor }
+    editorDirty.value = false
+  } else if (barNote.value) editNote(barNote.value)
   editorError.value = ''
   closeBar()
 }
 function editNote(note: GuideNote) {
-  editor.value = { quote: note.quote, initial: noteContentOf(note), noteId: note.id }
+  editor.value = { chapter: note.chapter, quote: note.quote, initial: noteContentOf(note), noteId: note.id }
+  editorDirty.value = false
   editorError.value = ''
+}
+function closeEditor() {
+  editor.value = null
+  editorDirty.value = false
 }
 // 看筆記（點重點後面的小圖示）；「編輯」換成編輯器
 const viewingId = ref<string | null>(null)
@@ -485,10 +543,11 @@ async function saveNote(content: JournalContent | null) {
   try {
     if (current.noteId) await guideNotes.update(current.noteId, { noteContent: content })
     else if (current.anchor) {
-      await guideNotes.add({ chapter: chapter.value.slug, kind: 'highlight', ...current.anchor, color: lastColor.value, noteContent: content })
+      await guideNotes.add({ chapter: current.chapter, kind: 'highlight', ...current.anchor, color: lastColor.value, noteContent: content })
       window.getSelection()?.removeAllRanges()
     }
-    editor.value = null
+    // 存好之前使用者可能已經關掉、或打開了別的筆記：只關這一個
+    if (editor.value === current) closeEditor()
   } catch (err) {
     editorError.value = errorText(err)
   } finally {
@@ -496,32 +555,111 @@ async function saveNote(content: JournalContent | null) {
   }
 }
 
-// 書籤：記這一頁開頭那一段的前幾十個字，和它所在的小節標題
-const BOOKMARK_BLOCKS = `${ANNOTATABLE} :is(p, li, h2, h3, tr, blockquote), section[id^="card-"]`
-const BOOKMARK_QUOTE = 40
-const blockText = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()
-const blocksIn = (box: HTMLElement) => Array.from(box.querySelectorAll<HTMLElement>(BOOKMARK_BLOCKS)).filter((el) => blockText(el))
-function headingOf(el: HTMLElement, box: HTMLElement) {
-  if (el.matches('section[id^="card-"]')) return blockText(el.querySelector('h3') ?? el)
-  let label = ''
-  for (const heading of box.querySelectorAll('h2, h3')) {
-    if (heading !== el && !(heading.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) break
-    label = blockText(heading)
+// 換章或離開手冊時筆記編輯器還開著：寫了內容先問（不存就走、或留下來繼續寫），再把編輯器與看筆記關掉。
+// 正在儲存的不攔：存的是打開時記下的那一章，存好自己會關
+async function leaveChapter() {
+  if (editor.value && editorDirty.value && !editorBusy.value) {
+    const ok = await confirmDialog({ title: '筆記還沒存', message: '離開這一章，剛寫的筆記不會保存。', confirmText: '不存，離開', cancelText: '繼續寫', danger: true })
+    if (!ok) return false
   }
-  return label
+  if (!editorBusy.value) closeEditor()
+  viewingId.value = null
+  return true
 }
+// /thoth/guide 與 /thoth/guide/:chapter 是兩個路由、共用這個元件：換到另一個路由走 leave，同一個路由換章走 update；只換 #段落 不算
+onBeforeRouteUpdate((to, from) => (to.path === from.path ? true : leaveChapter()))
+onBeforeRouteLeave(() => leaveChapter())
+
+// 書籤：記這一頁開頭那一段的前幾十個字、前一段的結尾、它所在的小節標題（lib/thoth/guideBookmarks）
+const BOOKMARK_BLOCKS = `${ANNOTATABLE} :is(p, li, h2, h3, tr, blockquote), section[id^="card-"]`
+const blockText = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+interface PageBlock extends BookmarkBlock {
+  el: HTMLElement
+}
+// 畫面上的段落清單（書籤、面板、正在看哪一段共用）：一次走完整章，順便記每一段所在的小節標題。
+// 內容重畫（換章、資料載到、切書本模式、重點重畫）後 marksVersion 會加 1，清單跟著重建
+let blockCache: { version: number; box: HTMLElement; blocks: PageBlock[] } | null = null
+function pageBlocks(): PageBlock[] {
+  const box = flow.value
+  if (!box) return []
+  if (blockCache && blockCache.version === marksVersion.value && blockCache.box === box) return blockCache.blocks
+  const blocks: PageBlock[] = []
+  let heading = ''
+  for (const el of box.querySelectorAll<HTMLElement>(`${BOOKMARK_BLOCKS}, h2, h3`)) {
+    if (el.matches('h2, h3')) heading = blockText(el)
+    if (!el.matches(BOOKMARK_BLOCKS)) continue
+    const text = blockText(el)
+    if (!text) continue
+    // 逐張說明的牌：標題是牌名（牌名的 h3 在 section 裡面，排在 section 後面）
+    const own = el.matches('section[id^="card-"]') ? blockText(el.querySelector('h3') ?? el) : heading
+    blocks.push({ el, text, heading: own || chapter.value.title })
+  }
+  blockCache = { version: marksVersion.value, box, blocks }
+  return blocks
+}
+// 畫面頂端（頂欄下方）的位置：手機上「正在看的那一段」是底緣超過這裡的第一段
+const VIEW_TOP = 96
 // 現在看的地方：書本模式是這個跨頁的第一段；手機是畫面頂端（頂欄下方）的第一段
 function blockAtView() {
   const box = flow.value
   if (!box) return null
-  const blocks = blocksIn(box)
-  if (bookMode.value) return blocks.find((el) => spreadOf(el, box) === spread.value) ?? null
-  return blocks.find((el) => el.getBoundingClientRect().bottom > 96) ?? null
+  const blocks = pageBlocks()
+  if (bookMode.value) return blocks.find((block) => spreadOf(block.el, box) === spread.value)?.el ?? null
+  return blocks.find((block) => block.el.getBoundingClientRect().bottom > VIEW_TOP)?.el ?? null
 }
 function resolveBookmark(note: GuideNote) {
-  const box = flow.value
-  return box ? (blocksIn(box).find((el) => blockText(el).startsWith(note.quote)) ?? null) : null
+  const blocks = pageBlocks()
+  return blocks[locateBookmark(blocks, note)]?.el ?? null
 }
+
+// 換螢幕寬度（含書本⇄單頁切換、手機轉向）：回到原本看的那一段（2026-12-08 審查：原本書本模式停在同一個跨頁編號、
+// 切換模式回到第 1 頁，內容全換了位置）。平常翻頁、捲動時記住正在看的那一段；寬度變了，等版面排好再回到那一段
+let viewAnchor: HTMLElement | null = null
+let resizing = false
+let resizeTimer = 0
+let rememberTimer = 0
+let lastWidth = typeof window === 'undefined' ? 0 : window.innerWidth
+function rememberView() {
+  if (!resizing) viewAnchor = blockAtView()
+}
+function restoreView() {
+  resizing = false
+  const el = viewAnchor
+  const box = flow.value
+  if (!el?.isConnected || !box) return rememberView()
+  if (bookMode.value) {
+    book.settle()
+    book.measure()
+    book.goTo(spreadOf(el, box))
+  } else {
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - VIEW_TOP })
+  }
+}
+function onResize() {
+  // 手機捲動時網址列收起來也會觸發 resize（只有高度變）：不理，否則會把人拉回去
+  if (window.innerWidth === lastWidth) return
+  lastWidth = window.innerWidth
+  resizing = true
+  window.clearTimeout(resizeTimer)
+  // 等縮放停下來、書本模式切好、頁數量好之後再回去
+  resizeTimer = window.setTimeout(() => void nextTick(restoreView), 200)
+}
+// 手機捲動停下來時記一次（書本模式由翻頁記）
+function rememberLater() {
+  window.clearTimeout(rememberTimer)
+  rememberTimer = window.setTimeout(rememberView, 150)
+}
+watch([spread, marksVersion], () => nextTick(rememberView), { flush: 'post' })
+onMounted(() => {
+  window.addEventListener('resize', onResize)
+  window.addEventListener('scroll', rememberLater, { passive: true })
+})
+onBeforeUnmount(() => {
+  window.clearTimeout(resizeTimer)
+  window.clearTimeout(rememberTimer)
+  window.removeEventListener('resize', onResize)
+  window.removeEventListener('scroll', rememberLater)
+})
 // 書本模式：這個跨頁有沒有書籤（緞帶標紅）
 const bookmarkHere = ref<GuideNote | null>(null)
 function refreshBookmarkHere() {
@@ -551,14 +689,9 @@ async function toggleBookmark() {
   try {
     if (existing) await guideNotes.remove(existing.id)
     else if (el) {
-      await guideNotes.add({
-        chapter: chapter.value.slug,
-        kind: 'bookmark',
-        quote: blockText(el).slice(0, BOOKMARK_QUOTE),
-        prefix: '',
-        suffix: '',
-        label: headingOf(el, box) || chapter.value.title,
-      })
+      const blocks = pageBlocks()
+      const index = blocks.findIndex((block) => block.el === el)
+      if (index >= 0) await guideNotes.add({ chapter: chapter.value.slug, kind: 'bookmark', ...bookmarkAnchorOf(blocks, index) })
     }
     bookmarkFlash.value = existing ? '已拿掉書籤' : '已加入書籤'
     window.clearTimeout(flashTimer)
@@ -589,7 +722,7 @@ const noteItems = computed<GuideNoteItem[]>(() => {
       chapterLabel: here ? null : target ? chapterLabel(target.number) : '已移除的章節',
       chapterOrder: target?.number ?? 99,
       page: el && box && bookMode.value ? pageOf(el, box) : null,
-      missing: (here && status.value === 'ready' && !el) || !target,
+      missing: (here && contentReady.value && !el) || !target,
     }
   })
 })
@@ -621,7 +754,7 @@ function openNote(note: GuideNote) {
 }
 watch(marksVersion, () => {
   const id = pendingNote.value
-  if (!id || status.value !== 'ready') return
+  if (!id || !contentReady.value) return
   const note = notes.value.find((item) => item.id === id)
   pendingNote.value = null
   if (note && note.chapter === chapter.value.slug) void nextTick(() => revealNote(note, true))
@@ -646,7 +779,6 @@ const BOOK_PAGE = '[--page-h:max(28rem,calc(100dvh-23rem))] h-[var(--page-h)] [&
 const demoBreak = (key: string) => (key === 'example' ? '' : 'break-inside-avoid')
 // 案例：今日星空＋黃道輪那種放不進一頁，允許跨頁；其他整塊放在同一頁
 const caseBreak = (facet: string) => (facet === 'sky' ? '' : 'break-inside-avoid')
-const FAILED_LABELS: Record<string, string> = { table: '速查表', demo: '互動示範', case: '案例', card: '牌的對應' }
 // 書的左緣三張書籤（由上往下）；要避開書中間的翻頁鈕（top-1/2）
 const SIDE_TABS: { key: GuidePanelTab; label: string; aria: string }[] = [
   { key: 'toc', label: '目錄', aria: '本章目錄' },
@@ -701,6 +833,42 @@ const SIDE_TAB_TOP = ['top-8', 'top-[6.75rem]', 'top-[11.5rem]']
               <p class="mt-3 text-subtitle text-accent-hue" aria-hidden="true">— ❦ —</p>
             </header>
 
+            <!-- 章節文字還在載（一章一個 chunk）：段落形狀的骨架；載入失敗給重試 -->
+            <div v-if="!chapterReady && chapterStatus === 'loading'" class="space-y-3">
+              <p class="sr-only" role="status">章節讀取中…</p>
+              <SkeletonBlock class="h-7 w-1/2 rounded-none" />
+              <SkeletonBlock v-for="n in 5" :key="n" class="h-4 w-full rounded-none" />
+              <SkeletonBlock class="h-4 w-2/3 rounded-none" />
+              <SkeletonBlock class="mt-6 h-4 w-full rounded-none" />
+              <SkeletonBlock v-for="n in 3" :key="`b${n}`" class="h-4 w-full rounded-none" />
+              <SkeletonBlock class="h-4 w-1/3 rounded-none" />
+            </div>
+            <p v-else-if="!chapterReady" class="mb-4 flex break-inside-avoid flex-wrap items-center gap-3 border border-tint/15 p-4 text-body text-danger" role="alert">
+              這一章沒有載到，請檢查網路後再試。
+              <button
+                type="button"
+                class="cursor-pointer border border-tint/20 bg-tint/5 px-4 py-1.5 text-button text-ink transition hover:bg-tint/10 active:translate-y-[1px]"
+                @click="loadChapter"
+              >
+                重試
+              </button>
+            </p>
+            <!-- 速查表、示範、案例、逐張說明的資料（後端）沒載到：章首一條訊息就好，不要每個位置各一個錯誤框 -->
+            <p
+              v-if="hasDataSegments && status === 'error'"
+              class="mb-4 flex break-inside-avoid flex-wrap items-center gap-3 border border-tint/15 p-4 text-body text-danger"
+              role="alert"
+            >
+              這一章的速查表、示範與牌的對應沒有載到：{{ error }}（文字照常可以讀）
+              <button
+                type="button"
+                class="cursor-pointer border border-tint/20 bg-tint/5 px-4 py-1.5 text-button text-ink transition hover:bg-tint/10 active:translate-y-[1px]"
+                @click="load"
+              >
+                重試
+              </button>
+            </p>
+
             <template v-for="segment in segments" :key="segment.id">
               <div v-if="segment.type === 'markdown'" data-annotatable :class="[AI_TABLE_CLASS, PROSE, bookMode ? 'mb-4' : '']" v-html="segment.html" />
               <!-- 第 3 章逐條路徑、逐個質點的小樹圖：浮在小節右邊，文字繞著排（下一個標題會 clear，見 PROSE） -->
@@ -732,17 +900,21 @@ const SIDE_TAB_TOP = ['top-8', 'top-[6.75rem]', 'top-[11.5rem]']
                     :class="bookMode ? 'mb-3 break-inside-avoid break-after-avoid' : ''"
                   />
                 </template>
-                <SkeletonBlock v-else-if="status === 'loading'" class="mb-4 h-40 w-full rounded-none" />
-                <p v-else class="mb-4 flex flex-wrap items-center gap-3 border border-tint/15 p-4 text-body text-danger">
-                  {{ FAILED_LABELS[segment.type] }}讀取失敗：{{ error }}
-                  <button
-                    type="button"
-                    class="cursor-pointer border border-tint/20 bg-tint/5 px-4 py-1.5 text-button text-ink transition hover:bg-tint/10 active:translate-y-[1px]"
-                    @click="load"
-                  >
-                    重試
-                  </button>
-                </p>
+                <!-- 載入中：逐張說明的骨架和牌的條目同樣大小（牌面 16×28、牌名、三四行對應）；其他放一塊 -->
+                <template v-else-if="status === 'loading'">
+                  <div v-if="segment.type === 'card'" class="flex gap-3 border-t border-tint/20 pt-4" :class="bookMode ? 'mb-3 break-inside-avoid' : ''">
+                    <SkeletonBlock class="h-28 w-16 shrink-0 rounded-none" />
+                    <div class="min-w-0 flex-1 space-y-1.5">
+                      <SkeletonBlock class="h-7 w-2/5 rounded-none" />
+                      <SkeletonBlock class="h-4 w-3/5 rounded-none" />
+                      <SkeletonBlock class="h-4 w-full rounded-none" />
+                      <SkeletonBlock class="h-4 w-4/5 rounded-none" />
+                      <SkeletonBlock class="h-4 w-full rounded-none" />
+                      <SkeletonBlock class="h-4 w-1/2 rounded-none" />
+                    </div>
+                  </div>
+                  <SkeletonBlock v-else class="mb-4 h-40 w-full rounded-none" />
+                </template>
               </template>
             </template>
 
@@ -886,7 +1058,8 @@ const SIDE_TAB_TOP = ['top-8', 'top-[6.75rem]', 'top-[11.5rem]']
       :busy="editorBusy"
       :error="editorError"
       @save="saveNote"
-      @close="editor = null"
+      @dirty="editorDirty = $event"
+      @close="closeEditor"
     />
     <ThothGuideNoteViewer v-if="viewing" :note="viewing" @edit="editViewing" @close="viewingId = null" />
 

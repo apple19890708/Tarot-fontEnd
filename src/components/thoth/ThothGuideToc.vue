@@ -6,10 +6,13 @@
 // - 書籤、重點：自己的書籤與畫重點（含筆記），全部章節，依章節排；本章的標頁碼，別章的標章名，點了翻過去
 //   （會員功能：沒登入時顯示登入的入口）
 // 上方可以打字篩選（目錄找標題、書籤找標題與文字、重點找原文與筆記）。
-// 開著時鎖住頁面捲動；Esc、點外面、選了項目都會關上（選項目由外層翻頁）
+// 開著時鎖住頁面捲動；Esc、點外面、選了項目都會關上（選項目由外層翻頁）。
+// 焦點（2026-12-08 審查）：Tab 只在面板裡循環，關上後焦點回到打開它的書籤（useDialogFocus）。
+// 手機的抽屜後面墊一層透明的遮罩：點外面只關面板，不會順便點到底下的連結或按鈕
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { NOTE_COLOR_CLASS } from '../../lib/thoth/guideNotes'
+import { useDialogFocus } from '../../lib/useDialogFocus'
 import { useScrollLock } from '../../lib/useScrollLock'
 import type { GuideNote } from '../../types'
 
@@ -129,40 +132,34 @@ function selectTab(tab: GuidePanelTab) {
   void nextTick(() => inputEl.value?.focus())
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape') return
-  // 上面疊著確認彈窗（刪除書籤）時，Esc 交給它
-  if (document.querySelector('[role="alertdialog"], [aria-modal="true"]')) return
-  event.stopPropagation()
-  emit('close')
-}
+// Esc（上面疊著刪除確認時交給確認視窗，useDialogFocus 只讓最上層處理）、Tab 循環、焦點還回書籤
+useDialogFocus(rootEl, { initialFocus: inputEl, onEscape: () => emit('close') })
+
 function onOutside(event: PointerEvent) {
   const target = event.target
   if (!(target instanceof Node) || rootEl.value?.contains(target)) return
-  // 書籤本身也算外面：再按一次由書籤自己關；確認彈窗（刪除）不算外面
-  if (target instanceof Element && target.closest('[data-toc-toggle], [role="alertdialog"], [aria-modal="true"]')) return
+  // 書籤本身也算外面：再按一次由書籤自己關；確認彈窗（刪除）不算外面；手機的遮罩自己處理（點了才關）
+  if (target instanceof Element && target.closest('[data-toc-toggle], [data-toc-overlay], [role="alertdialog"], [aria-modal="true"]')) return
   emit('close')
 }
 
 onMounted(() => {
-  document.addEventListener('keydown', onKeydown, true)
   document.addEventListener('pointerdown', onOutside, true)
-  void nextTick(() => {
-    inputEl.value?.focus()
-    // 正在看的那一項捲進清單中間
-    listEl.value?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: 'center' })
-  })
+  // 正在看的那一項捲進清單中間
+  void nextTick(() => listEl.value?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: 'center' }))
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('keydown', onKeydown, true)
   document.removeEventListener('pointerdown', onOutside, true)
 })
 </script>
 
 <template>
+  <!-- 手機：抽屜後面的透明遮罩，點了只關面板 -->
+  <div v-if="!book" data-toc-overlay class="fixed inset-0 z-50" aria-hidden="true" @click="emit('close')" />
   <div
     ref="rootEl"
     role="dialog"
+    aria-modal="true"
     aria-label="目錄、書籤與重點"
     class="book-paper flex flex-col border-r-4 border-frame bg-surface font-serif text-ink shadow-[8px_0_24px_rgb(0_0_0/0.35)]"
     :class="book ? 'absolute inset-y-1.5 left-1.5 z-30 w-[23rem] rounded-l-md sm:inset-y-2.5 sm:left-2.5' : 'fixed inset-y-0 left-0 z-50 w-[min(23rem,88vw)]'"

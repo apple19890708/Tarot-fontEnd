@@ -34,7 +34,7 @@ const zoomed = ref(false)
       :aria-label="`放大看${card.nameZh}`"
       @click="zoomed = true"
     >
-      <img :src="image" width="350" height="600" decoding="async" :alt="card.nameZh" class="h-full w-full object-cover" />
+      <img :src="image" width="350" height="600" loading="lazy" decoding="async" :alt="card.nameZh" class="h-full w-full object-cover" />
     </button>
     <div class="min-w-0 space-y-1.5" :class="image ? '' : 'col-span-2 sm:col-span-2'">
       <h3 class="font-serif text-subtitle font-bold text-ink">
