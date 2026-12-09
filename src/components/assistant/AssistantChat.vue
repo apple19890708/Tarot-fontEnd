@@ -99,15 +99,21 @@ function onAskAi(message: ChatMessage) {
   void nextTick(() => scrollToBottom(true))
 }
 
+// 連按只建一個；上次的錯誤在重按時清掉
+const continuing = ref(false)
+const continueError = ref('')
 async function continueInNew() {
-  if (!activeId.value) return
+  if (!activeId.value || continuing.value) return
+  continuing.value = true
+  continueError.value = ''
   try {
     await assistant.startNewConversation(activeId.value)
   } catch (err) {
     continueError.value = err instanceof Error ? err.message : '開新聊天室失敗'
+  } finally {
+    continuing.value = false
   }
 }
-const continueError = ref('')
 
 // ---- 捲動 ----
 const NEAR_BOTTOM = 80
@@ -237,7 +243,7 @@ const SEND = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full tra
           <p class="min-w-0 flex-1 text-caption text-ink-soft">
             {{ activeConversation.full ? '這個聊天室已經滿了，不能再問；開新聊天室並接續，會帶著這裡的摘要。' : '這個聊天室很長了，開一個新的會比較快，也比較省次數；新聊天室會帶著這裡的摘要。' }}
           </p>
-          <button type="button" :class="CHIP" :disabled="generating" @click="continueInNew">開新聊天室並接續</button>
+          <button type="button" :class="CHIP" :disabled="generating || continuing" @click="continueInNew">開新聊天室並接續</button>
           <p v-if="continueError" class="w-full text-caption text-danger" role="alert">{{ continueError }}</p>
         </div>
 

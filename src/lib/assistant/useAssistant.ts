@@ -81,7 +81,9 @@ function writeActive(id: string | null) {
   }
 }
 
-const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback)
+// 網路斷線時 fetch 丟的是英文的 TypeError（Failed to fetch），換成白話
+const errorText = (err: unknown, fallback: string) =>
+  err instanceof TypeError ? '連不上伺服器，請確認網路後再試一次。' : err instanceof Error && err.message ? err.message : fallback
 const tempId = () => `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
 const activeConversation = computed(() => conversations.value.find((item) => item.id === activeId.value) ?? null)
@@ -442,6 +444,8 @@ function resetAll() {
   generating.value = false
   assistantBusy.value = false
   assistantUnread.value = false
+  // 登出時收起來：Launcher 會在同一輪被卸載，不一定來得及自己收合，下次登入不要一進來就打開
+  assistantOpen.value = false
 }
 
 let lastUserId: string | null | undefined

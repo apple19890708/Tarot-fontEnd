@@ -673,7 +673,7 @@ useAssistantContext(() => {
   const caseNumber = /^案例\s*(\d+)/.exec(heading)?.[1]
   const caseKey = caseNumber ? readingKeys.value[Number(caseNumber) - 1] : undefined
   const short = caseNumber ? `案例 ${caseNumber}` : heading
-  const label = `托特學習手冊・第 ${current.number} 章${short ? ` ${short}` : `「${current.title}」`}`.slice(0, 60)
+  const label = `托特學習手冊・${chapterLabel(current.number)}${short ? ` ${short}` : `「${current.title}」`}`.slice(0, 60)
   return {
     page: String(route.name ?? 'thoth-guide'),
     label,

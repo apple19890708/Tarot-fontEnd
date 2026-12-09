@@ -149,7 +149,7 @@ const HEAD_BUTTON =
             role="menu"
             aria-label="最近的聊天室"
           >
-            <p v-if="assistant.conversationsState.value === 'loading'" class="px-3 py-2 text-caption text-ink-muted">讀取中…</p>
+            <p v-if="assistant.conversationsState.value === 'loading'" class="px-3 py-2 text-caption text-ink-muted">載入中…</p>
             <p v-else-if="assistant.conversationsState.value === 'error'" class="px-3 py-2 text-caption text-danger">{{ assistant.conversationsError.value }}</p>
             <p v-else-if="!recentConversations.length" class="px-3 py-2 text-caption text-ink-muted">還沒有聊天室</p>
             <button

@@ -67,7 +67,7 @@ const PROSE =
   'min-w-0 space-y-3 break-words font-reading text-chat text-ink [&_a]:text-accent [&_a]:underline ' +
   '[&_h2]:mt-5 [&_h2]:text-body [&_h2]:font-bold [&_h2]:text-ink [&_h3]:mt-4 [&_h3]:font-bold [&_h3]:text-ink ' +
   '[&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:mt-1.5 [&_li]:pl-0.5 [&_li::marker]:text-ink-muted ' +
-  '[&_pre]:overflow-x-auto [&_strong]:font-bold [&_strong]:text-ink'
+  '[&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-raised [&_pre]:px-3 [&_pre]:py-2 [&_strong]:font-bold [&_strong]:text-ink'
 </script>
 
 <template>
