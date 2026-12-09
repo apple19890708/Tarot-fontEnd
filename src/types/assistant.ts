@@ -100,14 +100,18 @@ export interface AssistantSendPayload {
   context?: AssistantContext
   // 「上網查」（D5）
   search?: boolean
-  // 重新產生（或上網查）：聊天室最後一則 AI 回答的 id；新的完成後舊的那則由後端刪掉
+  // 重新產生（或上網查）：聊天室最後一則 AI 回答的 id；新的完成後舊的那則由後端刪掉。
+  // 不用再帶 context：後端用那則問題送出時存下的定位（介面 B）
   regenerateOf?: string
+  // 「還想問 → 問 AI」：略過名詞的固定答案與共用快取，直接問 AI（介面 A）
+  skipFixed?: boolean
 }
 
 export type AssistantStreamEvent =
   | { type: 'start'; userMessage?: AssistantMessage; assistantMessageId?: string; conversation?: AssistantConversation }
   | { type: 'status'; label: string }
   | { type: 'delta'; text: string }
-  | { type: 'citations'; items: AssistantCitation[]; searchedAt?: string }
-  | { type: 'done'; message?: AssistantMessage; usage?: AssistantUsage; conversation?: AssistantConversation }
+  | { type: 'citations'; items: AssistantCitation[]; searchedAt?: string | null }
+  // 產生途中聊天室被刪掉時，message 與 conversation 是 null（介面 C）
+  | { type: 'done'; message?: AssistantMessage | null; usage?: AssistantUsage | null; conversation?: AssistantConversation | null }
   | { type: 'error'; message: string }

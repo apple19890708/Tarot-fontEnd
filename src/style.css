@@ -9,6 +9,11 @@
   font-display: swap;
 }
 
+/* AI 小助手的浮動面板（AssistantPanel）：寬 640px 以上、而且高度夠（> 500px）才浮在右下角；
+   手機直向、手機橫向（例如 667×375）都用全螢幕，不然訊息區只剩一兩行（2026-12-09 審查 S6）。
+   和 AssistantPanel.vue 的 FLOAT_QUERY 要一起改 */
+@custom-variant panel-float (@media (min-width: 640px) and (min-height: 501px));
+
 @theme {
   --font-pixel: 'Fusion Pixel', 'Noto Serif TC', monospace;
   /* 長段落的對話文字（AI 小助手）：無襯線字在窄欄裡比襯線字好讀。不另外下載字型，用系統內建的 */

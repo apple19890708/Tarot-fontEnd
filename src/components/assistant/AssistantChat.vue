@@ -2,16 +2,21 @@
 // AI 小助手的對話區（計畫書 2-8）：小視窗（AssistantPanel）和歷史頁（AssistantView）共用。
 // 由上往下：訊息（往上捲載入更早的）→ 聊天室太長的提示 → 輸入框（框裡上方是「已附上」、右下角是送出）→ 今天還可以問幾則
 // - 輸入：Enter 送出、Shift+Enter 換行；注音選字中的 Enter 不送出；最多 1,000 字（快到時顯示字數）
-// - 產生中：送出鍵變成「停止」；換頁、收合都不會中斷（狀態在 useAssistant）
+// - 產生中：送出鍵就地變成「停止」（同一顆，焦點不會掉；剛送出的那一下不算停止）；換頁、收合都不會中斷（狀態在 useAssistant）。
+//   產生的是別的聊天室時，這裡沒有停止鍵，只寫「另一個聊天室正在產生…」
 // - 自動捲到底：只有原本就在底部附近時才跟著捲，使用者往上看舊訊息時不把他拉下來
 // - 沒有 AI 權限：只顯示提示（真正的放行在後端；送了也會收到 403 的原因）
+// - 次數用完、預算暫停：輸入框照常可用（名詞仍然會回網站的說明，其他問題後端回原因），下方寫幾點恢復（2026-12-09 使用者決定）
+// - 讀屏：訊息區不整塊播報，另外一個隱藏的 live region 只在完成、停止、出錯時念一句
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import AssistantIcon from './AssistantIcon.vue'
 import AssistantMessageItem from './AssistantMessageItem.vue'
 import SkeletonBlock from '../SkeletonBlock.vue'
 import { canUseAi } from '../../lib/auth'
+import { contextToSend, hasContextRefs } from '../../lib/assistant/messages'
 import { attachedContext, dismissContext, dismissedContext, restoreContext } from '../../lib/assistant/state'
+import { actionAvailability, usageLine } from '../../lib/assistant/usage'
 import { ASSISTANT_INPUT_LIMIT, useAssistant, type ChatMessage } from '../../lib/assistant/useAssistant'
 
 const props = defineProps<{
@@ -20,15 +25,30 @@ const props = defineProps<{
 }>()
 
 const assistant = useAssistant()
-const { messages, messagesState, messagesError, generating, usage, activeId, activeConversation, hasOlderMessages, loadingOlder } = assistant
+const {
+  messages,
+  messagesState,
+  messagesError,
+  olderError,
+  generating,
+  generatingHere,
+  usage,
+  activeId,
+  activeConversation,
+  hasOlderMessages,
+  loadingOlder,
+  draft,
+} = assistant
 
-const draft = ref('')
 const scroller = ref<HTMLElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null)
 
-const context = computed(() => (props.historyPage ? null : attachedContext.value))
+// 眼前的畫面脈絡（歷史頁沒有：看的是聊天紀錄本身）
+const screen = computed(() => (props.historyPage ? null : attachedContext.value))
+// 「已附上」的膠囊：只有真的附上紀錄、章節、案例（有 refs）才顯示；只有頁面名稱的頁面照樣送 page，但不顯示
+const context = computed(() => (hasContextRefs(screen.value) ? screen.value : null))
 // 按 × 拿掉的那一份：原位置顯示「＋ 附上」可以加回來
-const dismissed = computed(() => (props.historyPage ? null : dismissedContext.value))
+const dismissed = computed(() => (!props.historyPage && hasContextRefs(dismissedContext.value) ? dismissedContext.value : null))
 // × 與「＋ 附上」在同一個位置輪流出現：按了之後焦點交給另一顆，用鍵盤的人可以馬上按回來
 const dismissButton = ref<HTMLButtonElement | null>(null)
 const restoreButton = ref<HTMLButtonElement | null>(null)
@@ -40,32 +60,22 @@ function toggleAttach(attach: boolean) {
 
 const lastAnswerId = computed(() => [...messages.value].reverse().find((item) => item.role === 'assistant')?.id ?? null)
 
-// ---- 次數 ----
-// remaining 是 null＝不限（管理者）
-const usedUp = computed(() => usage.value?.remaining !== null && usage.value?.remaining !== undefined && usage.value.remaining <= 0)
-const outOfQuota = computed(() => Boolean(usage.value?.paused) || usedUp.value)
-const resetText = computed(() => {
-  const value = usage.value?.resetAt
-  if (!value) return '明天'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '明天'
-  const time = date.toLocaleTimeString('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false })
-  return `明天 ${time} `
-})
+// ---- 次數與能不能按 ----
+const usageNote = computed(() => usageLine(usage.value))
+const full = computed(() => Boolean(activeConversation.value?.full))
+// 回答下方的重新產生、上網查、問 AI（M4）
+const availability = computed(() => actionAvailability(usage.value, { canUseAi: canUseAi.value, full: full.value }))
 
 // ---- 輸入 ----
 const length = computed(() => draft.value.length)
 const tooLong = computed(() => length.value > ASSISTANT_INPUT_LIMIT)
-const full = computed(() => Boolean(activeConversation.value?.full))
-const canSend = computed(
-  () => canUseAi.value && !generating.value && !outOfQuota.value && !full.value && draft.value.trim().length > 0 && !tooLong.value,
-)
+const canSend = computed(() => canUseAi.value && !generating.value && !full.value && draft.value.trim().length > 0 && !tooLong.value)
 
 function submit() {
   if (!canSend.value) return
   const content = draft.value
   draft.value = ''
-  void assistant.send({ content, context: context.value })
+  void assistant.send({ content, context: contextToSend(screen.value) })
   // 拿掉只算「這一則」：送出後下一則恢復附上
   restoreContext()
   void nextTick(() => {
@@ -94,7 +104,7 @@ function resizeInput() {
 
 
 function onAskAi(message: ChatMessage) {
-  assistant.askAiInstead(message, context.value)
+  assistant.askAiInstead(message, contextToSend(screen.value))
   restoreContext()
   void nextTick(() => scrollToBottom(true))
 }
@@ -164,8 +174,25 @@ onMounted(() => {
 })
 onBeforeUnmount(() => resizeObserver?.disconnect())
 
+// 讀屏（S9）：產生結束時念一句（完成、停止、出錯），不念串流中的每一段
+const announcement = ref('')
+watch(generating, (now, before) => {
+  if (now || !before) return
+  const last = [...messages.value].reverse().find((item) => item.role === 'assistant')
+  if (!last) return
+  announcement.value = last.error ? `出錯了：${last.error}` : last.status === 'stopped' ? '已停止產生。' : '回答完成。'
+})
+
+// 輸入框停用（聊天室滿了）時回傳 false，由呼叫端把焦點放到別的地方（S8）
+function focusInput() {
+  const el = input.value
+  if (!el || el.disabled) return false
+  el.focus()
+  return true
+}
+
 // 小視窗收合時是 display: none（量不到高度、捲不了），重新打開時由 AssistantPanel 叫這個捲到最新
-defineExpose({ focusInput: () => input.value?.focus(), scrollToLatest: () => scrollToBottom(true) })
+defineExpose({ focusInput, scrollToLatest: () => scrollToBottom(true) })
 
 // 次要的小按鈕（載入更早、重試、開新聊天室並接續）：灰色膠囊，沒有粗框
 const CHIP =
@@ -178,17 +205,27 @@ const SEND = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full tra
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
+      <!-- 長對話裡用 Tab 不必經過每一則的按鈕：平常看不到，Tab 到它才出現 -->
+      <button
+        v-if="canUseAi"
+        type="button"
+        class="sr-only cursor-pointer focus:not-sr-only focus:mx-3 focus:mt-2 focus:rounded-lg focus:bg-raised focus:px-3 focus:py-1.5 focus:text-caption focus:text-ink focus-visible:outline-2 focus-visible:outline-accent-hue"
+        @click="focusInput"
+      >
+        跳到輸入框
+      </button>
+      <p class="sr-only" role="status" aria-live="polite">{{ announcement }}</p>
       <!-- 訊息（沒有 AI 權限也看得到自己以前的紀錄：讀歷史只要登入） -->
       <!-- 歷史頁的對話欄很寬：每則限寬置中，一行不會長到難讀（小視窗本來就窄） -->
       <div
         ref="scroller"
         class="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
         :class="historyPage ? '[&>*]:mx-auto [&>*]:max-w-[40rem]' : ''"
-        aria-live="polite"
         @scroll.passive="onScroll"
       >
-        <div v-if="hasOlderMessages" class="flex justify-center">
-          <button type="button" :class="CHIP" :disabled="loadingOlder" @click="loadOlder">{{ loadingOlder ? '載入中…' : '載入更早的訊息' }}</button>
+        <div v-if="hasOlderMessages" class="flex flex-col items-center gap-1">
+          <button type="button" :class="CHIP" :disabled="loadingOlder" @click="loadOlder">{{ loadingOlder ? '載入中…' : olderError ? '再載入一次' : '載入更早的訊息' }}</button>
+          <p v-if="olderError" class="text-caption text-danger" role="alert">{{ olderError }}</p>
         </div>
 
         <!-- 載入中：一問一答的形狀 -->
@@ -220,6 +257,7 @@ const SEND = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full tra
             :message="message"
             :last="message.id === lastAnswerId"
             :busy="generating"
+            :availability="availability"
             @regenerate="assistant.regenerate(message)"
             @search="assistant.searchWeb(message)"
             @retry="assistant.retryMessage(message)"
@@ -250,7 +288,7 @@ const SEND = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full tra
         <!-- 一整個圓角輸入框（像主流聊天視窗的輸入區）：淺灰底，焦點時變白底、框線變重點色 -->
         <form
           class="rounded-2xl border border-line bg-raised transition focus-within:border-accent-hue focus-within:bg-surface"
-          :class="outOfQuota || full ? 'opacity-70' : ''"
+          :class="full ? 'opacity-70' : ''"
           @submit.prevent="submit"
         >
           <!-- 已附上的畫面：只送定位，可以拿掉（這一則不附）；拿掉後同一個位置可以再加回來 -->
@@ -290,43 +328,42 @@ const SEND = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full tra
               v-model="draft"
               rows="1"
               class="min-h-10 w-0 flex-1 resize-none overflow-y-hidden bg-transparent px-2.5 py-2 font-reading text-chat text-ink placeholder:text-ink-muted focus:outline-none disabled:cursor-not-allowed"
-              :placeholder="full ? '這個聊天室滿了，請開新聊天室' : usage?.paused ? '小助手暫停中' : usedUp ? '今天的次數用完了' : '輸入問題'"
+              :placeholder="full ? '這個聊天室滿了，請開新聊天室' : '輸入問題'"
               title="Enter 送出，Shift+Enter 換行"
               :aria-invalid="tooLong"
-              :disabled="outOfQuota || full"
+              :disabled="full"
               @input="resizeInput"
               @keydown="onKeydown"
             />
+            <!-- 送出與停止是同一顆（只換圖示與說明）：鍵盤焦點不會掉到 body；雙擊送出時第二下不算停止（useAssistant 的 STOP_GUARD_MS） -->
             <button
-              v-if="generating"
-              type="button"
-              :class="SEND"
-              class="mb-0.5 cursor-pointer bg-ink text-surface hover:opacity-85"
-              aria-label="停止產生"
-              title="停止產生"
-              @click="assistant.stop()"
-            >
-              <AssistantIcon name="stop" class="h-4 w-4" />
-            </button>
-            <button
-              v-else
-              type="submit"
-              :class="[SEND, canSend ? 'cursor-pointer bg-accent-hue text-surface hover:opacity-90' : 'cursor-not-allowed bg-line text-ink-muted']"
+              :type="generatingHere ? 'button' : 'submit'"
+              :class="[
+                SEND,
+                generatingHere
+                  ? 'cursor-pointer bg-ink text-surface hover:opacity-85'
+                  : canSend
+                    ? 'cursor-pointer bg-accent-hue text-surface hover:opacity-90'
+                    : 'cursor-not-allowed bg-line text-ink-muted',
+              ]"
               class="mb-0.5"
-              :disabled="!canSend"
-              aria-label="送出"
-              title="送出（Enter）"
+              :disabled="!generatingHere && !canSend"
+              :aria-label="generatingHere ? '停止產生' : '送出'"
+              :title="generatingHere ? '停止產生' : '送出（Enter）'"
+              @click="generatingHere && assistant.stop()"
             >
-              <AssistantIcon name="arrow-up" class="h-[18px] w-[18px]" />
+              <AssistantIcon v-if="generatingHere" name="stop" class="h-4 w-4" />
+              <AssistantIcon v-else name="arrow-up" class="h-[18px] w-[18px]" />
             </button>
           </div>
         </form>
 
         <!-- 次數（2-1）放在輸入框下方：用完說明幾點恢復；月預算暫停照後端的說明 -->
         <div class="flex items-start justify-between gap-3 px-1">
-          <p v-if="usage?.paused" class="text-caption text-danger" role="status">{{ usage.paused.message }}</p>
-          <p v-else-if="usedUp" class="text-caption text-danger" role="status">今天的次數用完了，{{ resetText }}恢復。</p>
-          <p v-else-if="usage && usage.remaining !== null" class="text-caption text-ink-muted">今天還可以問 {{ usage.remaining }} 則</p>
+          <p v-if="generating && !generatingHere" class="text-caption text-ink-muted" role="status">另一個聊天室正在產生…</p>
+          <p v-else-if="usageNote" class="text-caption" :class="usageNote.danger ? 'text-danger' : 'text-ink-muted'" :role="usageNote.danger ? 'status' : undefined">
+            {{ usageNote.text }}
+          </p>
           <p
             v-if="length > ASSISTANT_INPUT_LIMIT * 0.8"
             class="ml-auto shrink-0 text-caption"

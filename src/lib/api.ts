@@ -4,6 +4,7 @@
 // request()、postStream() 只給 api/ 底下的檔案用，不轉出去：元件一律呼叫這裡具名的函式
 export {
   API_BASE_URL,
+  ApiError,
   authHeaders,
   fetchHealth,
   imageUrl,

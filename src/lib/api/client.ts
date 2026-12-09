@@ -18,6 +18,20 @@ export function authHeaders(): Record<string, string> {
 // token 過期或被撤銷時後端回 401：清掉本機狀態，不要停在半登入的畫面
 export class UnauthorizedError extends Error {}
 
+// 後端回了錯誤（4xx、5xx）：訊息照後端原文，另外帶狀態碼與 code，呼叫端用來判斷要不要給「再試一次」
+// （例如 429 次數用完、403 沒開通，再試也只會再失敗一次）
+export class ApiError extends Error {
+  readonly status: number
+  readonly code?: string
+  readonly body?: unknown
+  constructor(message: string, status: number, code?: string, body?: unknown) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.body = body
+  }
+}
+
 // AI 串流（NDJSON）太久沒收到任何資料：連線多半已經斷了（伺服器重啟、Render 重新部署、手機切到背景、網路切換）
 export class StreamStalledError extends Error {}
 
@@ -94,12 +108,12 @@ export async function postStream<E extends { type: string }>(
   })
 
   if (!response.ok || !response.body) {
-    const payload = (await response.json().catch(() => null)) as { message?: string } | null
+    const payload = (await response.json().catch(() => null)) as { message?: string; code?: string } | null
     if (response.status === 401) {
       notifyUnauthorized()
       throw new UnauthorizedError(payload?.message || options.unauthorizedMessage)
     }
-    throw new Error(payload?.message || `${options.label}暫時無法使用`)
+    throw new ApiError(payload?.message || `${options.label}暫時無法使用`, response.status, payload?.code, payload)
   }
 
   for await (const event of ndjsonEvents<E>(response.body, options.label)) {
@@ -143,12 +157,12 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
   }
 
   if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as { message?: string } | null
+    const payload = (await response.json().catch(() => null)) as { message?: string; code?: string } | null
     if (response.status === 401) {
       notifyUnauthorized()
       throw new UnauthorizedError(payload?.message || '請先登入。')
     }
-    throw new Error(payload?.message || 'API request failed')
+    throw new ApiError(payload?.message || 'API request failed', response.status, payload?.code, payload)
   }
 
   return (await response.json()) as T

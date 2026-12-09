@@ -270,8 +270,14 @@ router.isReady().then(() => {
 			<router-view />
 		</main>
 
-		<!-- 價位提醒到價：固定在右下角，按掉才消失 -->
-		<div v-if="triggeredAlerts.length" class="fixed bottom-4 right-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2" aria-live="assertive">
+		<!-- 價位提醒到價：固定在右下角，按掉才消失。
+		     AI 小助手開著時（AssistantPanel 在 <html> 標 data-assistant-panel）讓開它的輸入框：浮動面板時移到左下，全螢幕時移到上方。
+		     用 data 屬性而不是 import 小助手的狀態，首頁的 JS 才不會變大 -->
+		<div
+			v-if="triggeredAlerts.length"
+			class="fixed bottom-4 right-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2 [html[data-assistant-panel=float]_&]:left-4 [html[data-assistant-panel=float]_&]:right-auto [html[data-assistant-panel=full]_&]:bottom-auto [html[data-assistant-panel=full]_&]:top-16"
+			aria-live="assertive"
+		>
 			<div
 				v-for="alert in triggeredAlerts"
 				:key="alert.id"

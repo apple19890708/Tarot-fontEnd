@@ -18,7 +18,7 @@ import { confirmDialog } from '../lib/confirm'
 const route = useRoute()
 const router = useRouter()
 const assistant = useAssistant()
-const { sortedConversations, conversationsState, conversationsError, activeId, activeConversation, generating, loadingMore } = assistant
+const { sortedConversations, conversationsState, conversationsError, moreError, activeId, activeConversation, generating, loadingMore } = assistant
 
 // ---- 網址 ?c= 與目前的聊天室 ----
 const queryId = computed(() => (typeof route.query.c === 'string' ? route.query.c : ''))
@@ -152,6 +152,9 @@ async function remove(id: string, title: string) {
 
 const ICON_BUTTON =
   'flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center border border-transparent text-ink-soft transition hover:border-line hover:bg-tint/10 hover:text-ink active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60'
+// 讀屏用的名稱：標題是空的時不要念成「釘選「」」
+const nameOf = (title?: string) => title || '未命名的聊天室'
+
 const TEXT_BUTTON =
   'min-h-9 shrink-0 cursor-pointer border border-line bg-surface px-3 text-button text-ink-soft transition hover:bg-tint/10 hover:text-ink active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60'
 </script>
@@ -161,7 +164,7 @@ const TEXT_BUTTON =
     <header class="on-scene flex flex-wrap items-end justify-between gap-2">
       <div>
         <h1 class="text-display font-semibold text-ink">AI 小助手</h1>
-        <p class="text-caption text-ink-soft">全部聊天室都在這裡，點進去可以接著問；右下角的小視窗也是同一份紀錄。</p>
+        <p class="text-caption text-ink-soft">所有聊天室都在這裡，點進去可以接著問；右下角的小視窗也是同一份。</p>
       </div>
     </header>
 
@@ -241,7 +244,7 @@ const TEXT_BUTTON =
                   @click="open(item.id)"
                 >
                   <span class="flex min-w-0 items-center gap-1">
-                    <span v-if="item.pinned" class="shrink-0 text-caption" aria-label="已釘選">📌</span>
+                    <span v-if="item.pinned" class="shrink-0 text-caption"><span aria-hidden="true">📌</span><span class="sr-only">已釘選：</span></span>
                     <span class="min-w-0 truncate text-body" :class="item.id === activeId ? 'text-accent' : 'text-ink'" :title="item.title">
                       {{ item.title || '未命名的聊天室' }}
                     </span>
@@ -256,26 +259,27 @@ const TEXT_BUTTON =
                   :class="[ICON_BUTTON, item.pinned ? 'border-accent-hue/50 bg-accent-soft' : '']"
                   :disabled="busyId === item.id"
                   :aria-pressed="Boolean(item.pinned)"
-                  :aria-label="`釘選「${item.title}」`"
+                  :aria-label="`釘選「${nameOf(item.title)}」`"
                   :title="item.pinned ? '取消釘選' : '釘選'"
                   @click="pin(item.id)"
                 >
                   <span aria-hidden="true" :class="item.pinned ? '' : 'opacity-50 grayscale'">📌</span>
                 </button>
-                <button type="button" :class="ICON_BUTTON" :disabled="busyId === item.id" :aria-label="`改名「${item.title}」`" title="改名" @click="startRename(item.id, item.title)">
+                <button type="button" :class="ICON_BUTTON" :disabled="busyId === item.id" :aria-label="`改名「${nameOf(item.title)}」`" title="改名" @click="startRename(item.id, item.title)">
                   <span aria-hidden="true">✎</span>
                 </button>
-                <button type="button" :class="ICON_BUTTON" :disabled="busyId === item.id" :aria-label="`刪除「${item.title}」`" title="刪除" @click="remove(item.id, item.title)">
+                <button type="button" :class="ICON_BUTTON" :disabled="busyId === item.id" :aria-label="`刪除「${nameOf(item.title)}」`" title="刪除" @click="remove(item.id, item.title)">
                   <span aria-hidden="true">🗑</span>
                 </button>
               </template>
             </li>
           </ul>
 
-          <div v-if="assistant.hasMoreConversations.value && conversationsState === 'ready'" class="flex justify-center p-3">
+          <div v-if="assistant.hasMoreConversations.value && conversationsState === 'ready'" class="flex flex-col items-center gap-1 p-3">
             <button type="button" :class="TEXT_BUTTON" :disabled="loadingMore" @click="assistant.loadMoreConversations()">
-              {{ loadingMore ? '載入中…' : keyword ? '載入更早的聊天室（一起搜尋）' : '載入更早的聊天室' }}
+              {{ loadingMore ? '載入中…' : moreError ? '再載入一次' : keyword ? '載入更早的聊天室（一起搜尋）' : '載入更早的聊天室' }}
             </button>
+            <p v-if="moreError" class="text-caption text-danger" role="alert">{{ moreError }}</p>
           </div>
         </div>
       </aside>
