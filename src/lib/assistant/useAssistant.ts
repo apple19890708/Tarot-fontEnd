@@ -17,6 +17,7 @@ import {
   updateAssistantConversation,
 } from '../api'
 import { currentUser } from '../auth'
+import { planRetry, restoreAfterReplace } from './messages'
 import { assistantBusy, assistantOpen, assistantPageViewing, assistantUnread } from './state'
 import type { AssistantContext, AssistantConversation, AssistantMessage, AssistantUsage } from '../../types'
 
@@ -316,7 +317,20 @@ async function send(input: {
     if (!assistantOpen.value && assistantPageViewing.value !== conversationId) assistantUnread.value = true
   } catch (err) {
     const target = live()
-    if (target) {
+    // 重新產生／上網查沒有成功：後端保留了原本那則（出錯、或還沒出字就停止），畫面也放回去，不留空白或只剩錯誤的一則
+    const restored =
+      target && input.replace
+        ? restoreAfterReplace(input.replace, {
+            aborted: own.signal.aborted,
+            content: target.content,
+            error: errorText(err, 'AI 小助手暫時無法使用'),
+            retry,
+          })
+        : null
+    if (target && restored) {
+      const index = messages.value.findIndex((item) => item.id === target.id)
+      if (index >= 0) messages.value.splice(index, 1, restored)
+    } else if (target) {
       target.pending = false
       target.statusLabel = undefined
       if (own.signal.aborted) {
@@ -359,25 +373,25 @@ function stop() {
   controller?.abort()
 }
 
-// 失敗的那一則再試一次：用原本的內容與設定
-// - 串流開始前就失敗（次數用完、沒開通、網路斷了）：後端沒有存這一問一答，拿掉畫面上的兩則、當成新問題重送
-// - 串流途中失敗：後端已經存成 status: 'error'（有正式 id），用重新產生換掉它
+// 失敗的那一則再試一次：用原本的內容與設定（怎麼送由 planRetry 決定，見 messages.ts）
+// - 新問題串流開始前就失敗（次數用完、沒開通、網路斷了）：後端沒有存這一問一答，拿掉畫面上的兩則、當成新問題重送
+// - 新問題串流途中失敗：後端已經存成 status: 'error'（有正式 id），用重新產生換掉它
+// - 重新產生／上網查失敗：畫面已經放回原本那則，用 regenerateOf 再換一次
 function retryMessage(message: ChatMessage) {
   if (!message.retry || generating.value) return
   const { content, search, context } = message.retry
-  if (!message.id.startsWith('local-')) {
-    void send({ content, search, context, replace: message })
-    return
-  }
   const index = messages.value.findIndex((item) => item.id === message.id)
-  const previous = messages.value[index - 1]
-  const remove = previous && previous.role === 'user' && previous.id.startsWith('local-') ? 2 : 1
-  if (index >= 0) messages.value.splice(index - remove + 1, remove)
-  if (message.retry.regenerateOf) {
-    // 原本就是重新產生／上網查：舊的那則還在後端，放回去再換一次
-    void send({ content, search, context, replace: { ...message, id: message.retry.regenerateOf } })
+  const plan = planRetry(message, messages.value[index - 1])
+  if (!plan) return
+  if (plan.kind === 'regenerate') {
+    // 換掉後端還留著的那一則（畫面上這則的 id 可能是後端沒存的新 id，一律用 regenerateOf）；
+    // 畫面上這則不是後端留著的那則時先拿掉，新的回答才會放回原本的位置
+    if (message.id !== plan.regenerateOf && index >= 0) messages.value.splice(index, 1)
+    void send({ content, search, context, replace: { ...message, id: plan.regenerateOf } })
     return
   }
+  const remove = plan.removeQuestion ? 2 : 1
+  if (index >= 0) messages.value.splice(index - remove + 1, remove)
   void send({ content, context })
 }
 
