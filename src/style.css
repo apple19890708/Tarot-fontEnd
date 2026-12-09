@@ -85,10 +85,6 @@
   --color-sink: var(--c-sink);
   /* 選中的分頁：黑夜是淡金底（和原本 bg-amber-200/10 一樣），白天是實心深金底配米白字 */
   --color-selected: var(--c-selected);
-  /* 浮在頁面上的面板（AI 小助手的視窗）：不透明、和頁面與卡片的底色明顯不同 */
-  --color-float: var(--c-float);
-  --color-float-bar: var(--c-float-bar);
-  --color-float-line: var(--c-float-line);
   --color-on-selected: var(--c-on-selected);
   /* 神秘紫（塔羅判斷依據的「削弱」）：hue 搭透明度當底與框，ink 是字 */
   --color-mystic-hue: var(--c-mystic-hue);
@@ -158,8 +154,7 @@
   color: var(--c-ink);
 }
 
-.book-paper,
-.light-sheet {
+.book-paper {
   color: var(--c-ink);
   color-scheme: light;
 }
@@ -169,7 +164,7 @@
    日夜都用和紙的顏色，書頁裡的樹圖、黃道輪、表格跟著變成紙上的配色 */
 :root[data-theme='day'],
 .book-paper,
-.light-sheet {
+.assistant-sheet {
   --c-page: #efe6d2;
   --c-surface: #fbf6ea;
   --c-raised: #f3ead6;
@@ -227,15 +222,26 @@
   --c-orb-star: #c98a1b;
 }
 
-/* .light-sheet：固定淺色、不隨主題的面板（AI 小助手的視窗與歷史頁的對話欄，2026-12-09 使用者：「統一成白色系背景」）。
-   顏色變數沿用上面白天模式那一組（文字、按鈕、chip、輸入框、捲軸都跟著變淺色主題），這裡只把底色換成接近白色，
-   並定義浮動面板的底色、標題列與輸入區、外框（黑夜的深色頁面與白天的米色頁面上都看得出邊界） */
-.light-sheet {
+/* .assistant-sheet：AI 小助手的視窗與歷史頁的對話欄（2026-12-09 使用者：「配色還是很醜，去網路看一下別人怎麼設計的」）。
+   小助手是例外：不用像素風、固定淺色（不隨黑夜／白天）、中性灰加一個重點色，參考主流聊天視窗
+   （白底約六成、淺灰次要面約三成、重點色一成：只用在送出、焦點框、連結）。
+   上面白天那組變數先套上（危險色、成功色等），這裡把底色、文字、框線換成中性灰，重點色換成白底上對比夠的深琥珀。
+   元件照樣寫 bg-surface／bg-raised／border-line／text-ink／text-ink-muted／bg-accent-hue，不要寫死色碼 */
+.assistant-sheet {
   --c-surface: #ffffff;
-  --c-raised: #f4f2f8;
-  --c-float: #fdfcff;
-  --c-float-bar: #f1edf8;
-  --c-float-line: #6d4fa3;
+  --c-raised: #f4f4f5;
+  --c-line: #e4e4e7;
+  --c-ink: #18181b;
+  --c-ink-soft: #3f3f46;
+  --c-ink-muted: #71717a;
+  --c-tint: #18181b;
+  --c-accent: #92400e;
+  --c-accent-hue: #b45309;
+  --c-info: #92400e;
+  --c-shade: rgb(0 0 0 / 0.18);
+  color: var(--c-ink);
+  color-scheme: light;
+  font-family: var(--font-reading);
 }
 
 /* 瀏覽器原生元件（勾選框、捲軸、下拉清單、日期選擇）跟著日夜模式：

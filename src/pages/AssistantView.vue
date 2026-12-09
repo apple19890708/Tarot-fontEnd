@@ -8,6 +8,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AssistantChat from '../components/assistant/AssistantChat.vue'
+import AssistantIcon from '../components/assistant/AssistantIcon.vue'
 import SkeletonBlock from '../components/SkeletonBlock.vue'
 import { canUseAi } from '../lib/auth'
 import { assistantPageViewing } from '../lib/assistant/state'
@@ -279,11 +280,17 @@ const TEXT_BUTTON =
         </div>
       </aside>
 
-      <!-- 右：對話（手機在選了聊天室時才顯示）；和右下角的小視窗一樣固定淺色（.light-sheet），頁面本身照網站主題 -->
-      <div class="light-sheet min-h-0 min-w-0 flex-col bg-float md:flex" :class="showingChat ? 'flex' : 'hidden'">
-        <div class="flex items-center gap-2 border-b-2 border-float-line/40 bg-float-bar px-3 py-2">
-          <button type="button" :class="TEXT_BUTTON" class="md:hidden" @click="backToList">← 列表</button>
-          <h2 class="min-w-0 flex-1 truncate text-subtitle text-ink" :title="activeConversation?.title">
+      <!-- 右：對話（手機在選了聊天室時才顯示）；和右下角的小視窗同一套樣式（.assistant-sheet：固定淺色、中性灰），頁面本身照網站主題 -->
+      <div class="assistant-sheet min-h-0 min-w-0 flex-col bg-surface md:flex" :class="showingChat ? 'flex' : 'hidden'">
+        <div class="flex items-center gap-2 border-b border-line bg-surface px-3 py-2">
+          <button
+            type="button"
+            class="flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 text-caption text-ink-muted transition hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-hue md:hidden"
+            @click="backToList"
+          >
+            <AssistantIcon name="arrow-left" class="h-4 w-4" />列表
+          </button>
+          <h2 class="min-w-0 flex-1 truncate text-subtitle font-semibold text-ink" :title="activeConversation?.title">
             {{ activeConversation?.title || (activeId ? '聊天室' : '新聊天室') }}
           </h2>
           <span v-if="activeConversation?.continuedFrom" class="hidden shrink-0 text-caption text-ink-muted sm:inline">接續自上一個聊天室</span>

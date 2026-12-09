@@ -8,6 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import AssistantChat from './AssistantChat.vue'
+import AssistantIcon from './AssistantIcon.vue'
 import { canUseAi } from '../../lib/auth'
 import { assistantOpen, closeAssistant } from '../../lib/assistant/state'
 import { useAssistant } from '../../lib/assistant/useAssistant'
@@ -107,8 +108,9 @@ function newChat() {
 
 const title = computed(() => activeConversation.value?.title || (activeId.value ? '聊天室' : '新聊天室'))
 
+// 標題列右邊：只有圖示的幽靈按鈕（沒有框，滑過才有淡灰底），文字放在 aria-label 與 title
 const HEAD_BUTTON =
-  'flex h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center gap-1 border border-line bg-surface px-2 text-button text-ink-soft transition hover:bg-tint/10 hover:text-ink active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60'
+  'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted transition hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-hue disabled:cursor-not-allowed disabled:opacity-40'
 </script>
 
 <template>
@@ -116,33 +118,34 @@ const HEAD_BUTTON =
     <section
       v-show="assistantOpen"
       ref="panel"
-      class="light-sheet fixed inset-0 z-[46] flex flex-col bg-float text-ink sm:inset-auto sm:bottom-4 sm:right-4 sm:z-[42] sm:h-[min(720px,calc(100dvh-8rem))] sm:w-[min(480px,calc(100vw-2rem))] sm:border-2 sm:border-float-line sm:shadow-[6px_6px_0_var(--c-shade),0_16px_48px_var(--c-shade)] md:bottom-8 md:right-8"
+      class="assistant-sheet fixed inset-0 z-[46] flex flex-col bg-surface sm:inset-auto sm:bottom-4 sm:right-4 sm:z-[42] sm:h-[min(720px,calc(100dvh-8rem))] sm:w-[min(480px,calc(100vw-2rem))] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-line sm:shadow-[0_12px_40px_var(--c-shade)] md:bottom-8 md:right-8"
       :role="modal ? 'dialog' : 'region'"
       :aria-modal="modal ? 'true' : undefined"
       aria-labelledby="assistant-panel-title"
       @keydown="onKeydown"
     >
       <!-- 標題列 -->
-      <header class="flex items-center gap-1.5 border-b-2 border-float-line/40 bg-float-bar px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pt-2">
+      <!-- 標題列：白底＋下方淡分隔線；左邊聊天室名稱與 ▾，右邊三個圖示按鈕 -->
+      <header class="flex items-center gap-1 border-b border-line bg-surface px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pt-2">
         <div class="relative min-w-0 flex-1">
           <button
             ref="menuButton"
             type="button"
-            class="flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-1 px-1.5 text-left hover:bg-tint/10 active:translate-y-[1px]"
+            class="flex min-h-9 max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-lg px-2 text-left transition hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent-hue"
             aria-haspopup="menu"
             :aria-expanded="menuOpen"
             aria-controls="assistant-recent-menu"
             @click="toggleMenu"
           >
-            <span id="assistant-panel-title" class="min-w-0 truncate text-body font-medium text-ink">{{ title }}</span>
-            <span class="shrink-0 text-ink-muted transition-transform" :class="menuOpen ? 'rotate-180' : ''" aria-hidden="true">▾</span>
+            <span id="assistant-panel-title" class="min-w-0 truncate text-body font-semibold text-ink">{{ title }}</span>
+            <AssistantIcon name="chevron" class="h-4 w-4 text-ink-muted transition-transform" :class="menuOpen ? 'rotate-180' : ''" />
           </button>
           <!-- 最近 5 個聊天室 -->
           <div
             v-if="menuOpen"
             id="assistant-recent-menu"
             ref="menuEl"
-            class="absolute left-0 top-full z-10 mt-1 w-[min(20rem,calc(100vw-1rem))] border-2 border-frame bg-surface py-1 shadow-[4px_4px_0_var(--c-shade)]"
+            class="absolute left-0 top-full z-10 mt-1 w-[min(20rem,calc(100vw-1rem))] rounded-xl border border-line bg-surface p-1 shadow-[0_8px_24px_var(--c-shade)]"
             role="menu"
             aria-label="最近的聊天室"
           >
@@ -154,22 +157,24 @@ const HEAD_BUTTON =
               :key="item.id"
               type="button"
               role="menuitem"
-              class="flex w-full min-w-0 cursor-pointer items-center gap-2 px-3 py-2 text-left text-body hover:bg-tint/10 active:bg-tint/15"
-              :class="item.id === activeId ? 'text-accent' : 'text-ink'"
+              class="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-body text-ink transition hover:bg-raised"
+              :class="item.id === activeId ? 'bg-raised font-semibold' : ''"
               @click="pick(item.id)"
             >
               <span v-if="item.pinned" class="shrink-0 text-caption text-ink-muted" aria-label="已釘選">📌</span>
               <span class="min-w-0 truncate">{{ item.title || '未命名的聊天室' }}</span>
             </button>
-            <router-link to="/assistant" role="menuitem" class="block border-t border-line px-3 py-2 text-body text-info hover:bg-tint/10" @click="collapse">全部紀錄 →</router-link>
+            <router-link to="/assistant" role="menuitem" class="mt-1 block rounded-lg border-t border-line px-3 py-2 text-body text-accent transition hover:bg-raised" @click="collapse">全部紀錄 →</router-link>
           </div>
         </div>
         <button type="button" :class="HEAD_BUTTON" :disabled="generating || !canUseAi" title="新聊天室" aria-label="新聊天室" @click="newChat">
-          <span aria-hidden="true">＋</span><span class="hidden min-[420px]:inline">新聊天室</span>
+          <AssistantIcon name="new" class="h-5 w-5" />
         </button>
-        <router-link to="/assistant" :class="HEAD_BUTTON" title="全部紀錄" @click="collapse">全部紀錄</router-link>
+        <router-link to="/assistant" :class="HEAD_BUTTON" title="全部紀錄" aria-label="全部紀錄" @click="collapse">
+          <AssistantIcon name="history" class="h-5 w-5" />
+        </router-link>
         <button type="button" :class="HEAD_BUTTON" aria-label="收合 AI 小助手" title="收合（Esc）" @click="collapse">
-          <span aria-hidden="true">—</span>
+          <AssistantIcon name="collapse" class="h-5 w-5" />
         </button>
       </header>
 
