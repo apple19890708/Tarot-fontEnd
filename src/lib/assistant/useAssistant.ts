@@ -3,7 +3,7 @@
 // - 一次只產生一則（後端同一人共用一把鎖）；停止＝中斷連線，已經寫出的部分留著，狀態是 stopped，可以重新產生
 // - 換了登入的人（登出、401、換帳號）：中斷並清掉全部，不留上一個人的對話
 // - 回應晚到的（換了聊天室、重新整理列表）用 request id 丟掉
-// - 文字一律是後端的：回答、快速提問的題目與固定答案、錯誤原因（403 沒開通、429 次數用完）都照原文顯示
+// - 文字一律是後端的：回答、固定答案、錯誤原因（403 沒開通、429 次數用完）都照原文顯示
 import { computed, ref, watch } from 'vue'
 
 import {
@@ -12,14 +12,13 @@ import {
   fetchAssistantConversation,
   fetchAssistantConversations,
   fetchAssistantMessages,
-  fetchAssistantQuickAnswers,
   fetchAssistantUsage,
   streamAssistantMessage,
   updateAssistantConversation,
 } from '../api'
 import { currentUser } from '../auth'
 import { assistantBusy, assistantOpen, assistantPageViewing, assistantUnread } from './state'
-import type { AssistantContext, AssistantConversation, AssistantMessage, AssistantQuickPrompt, AssistantUsage } from '../../types'
+import type { AssistantContext, AssistantConversation, AssistantMessage, AssistantUsage } from '../../types'
 
 // 單則輸入上限（2-5；後端也會驗證）
 export const ASSISTANT_INPUT_LIMIT = 1000
@@ -35,7 +34,7 @@ export interface ChatMessage extends AssistantMessage {
   // 失敗原因（顯示在這則下面，附重試）
   error?: string
   // 失敗時用來重試的內容（使用者那一則的問題與設定）
-  retry?: { content: string; quickId?: string; search?: boolean; regenerateOf?: string; context?: AssistantContext }
+  retry?: { content: string; search?: boolean; regenerateOf?: string; context?: AssistantContext }
 }
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error'
@@ -58,11 +57,8 @@ const hasOlder = ref(false)
 const loadingOlder = ref(false)
 let messagesRequest = 0
 
-// ---- 次數與快速提問 ----
+// ---- 次數 ----
 const usage = ref<AssistantUsage | null>(null)
-// 全部頁面的快速提問（GET /quick-answers 一次給全部，抓一次就留著）
-const promptsByPage = ref<Record<string, AssistantQuickPrompt[]>>({})
-let promptsState: LoadState = 'idle'
 
 // ---- 串流 ----
 let controller: AbortController | null = null
@@ -215,7 +211,7 @@ async function startNewConversation(continueFrom?: string) {
   selectConversation(result.conversation.id)
 }
 
-// ---- 次數、快速提問 ----
+// ---- 次數 ----
 async function loadUsage() {
   try {
     usage.value = await fetchAssistantUsage()
@@ -224,24 +220,10 @@ async function loadUsage() {
   }
 }
 
-async function loadPrompts() {
-  if (promptsState === 'loading' || promptsState === 'ready') return
-  promptsState = 'loading'
-  try {
-    const result = await fetchAssistantQuickAnswers()
-    promptsByPage.value = Object.fromEntries(Object.entries(result.pages ?? {}).map(([page, entry]) => [page, entry.prompts ?? []]))
-    promptsState = 'ready'
-  } catch {
-    // 快速提問只是捷徑，讀不到就不顯示（下次打開再試）
-    promptsState = 'error'
-  }
-}
-
 // ---- 送出、停止、重新產生 ----
 async function send(input: {
   content: string
   context?: AssistantContext | null
-  quickId?: string
   search?: boolean
   // 重新產生、上網查：換掉這一則回答（不新增使用者那一則）
   replace?: ChatMessage
@@ -257,7 +239,6 @@ async function send(input: {
   const context = input.context ?? undefined
   const retry = {
     content,
-    quickId: input.quickId,
     search: input.search,
     regenerateOf: input.replace?.id,
     context,
@@ -293,7 +274,7 @@ async function send(input: {
     }
     const done = await streamAssistantMessage(
       conversationId,
-      { content, context, quickId: input.quickId, search: input.search, regenerateOf: input.replace?.id },
+      { content, context, search: input.search, regenerateOf: input.replace?.id },
       {
         signal: own.signal,
         onEvent: (event) => {
@@ -381,9 +362,9 @@ function stop() {
 // - 串流途中失敗：後端已經存成 status: 'error'（有正式 id），用重新產生換掉它
 function retryMessage(message: ChatMessage) {
   if (!message.retry || generating.value) return
-  const { content, quickId, search, context } = message.retry
+  const { content, search, context } = message.retry
   if (!message.id.startsWith('local-')) {
-    void send({ content, quickId, search, context, replace: message })
+    void send({ content, search, context, replace: message })
     return
   }
   const index = messages.value.findIndex((item) => item.id === message.id)
@@ -395,7 +376,7 @@ function retryMessage(message: ChatMessage) {
     void send({ content, search, context, replace: { ...message, id: message.retry.regenerateOf } })
     return
   }
-  void send({ content, quickId, context })
+  void send({ content, context })
 }
 
 // 找出這則回答對應的問題（前一則使用者訊息）
@@ -517,11 +498,9 @@ export function useAssistant() {
     regenerate,
     searchWeb,
     askAiInstead,
-    // 次數、快速提問
+    // 次數
     usage,
     loadUsage,
-    promptsByPage,
-    loadPrompts,
     // 管理
     renameConversation,
     togglePin,

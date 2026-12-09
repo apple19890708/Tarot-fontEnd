@@ -93,25 +93,11 @@ export interface AssistantUsage {
   paused?: { scope?: 'site' | 'user'; message: string; until?: string } | null
 }
 
-// ---- 快速提問（2-2、D11）：題目由後端提供；答案不在這裡，送出時帶 quickId ----
-export interface AssistantQuickPrompt {
-  id: string
-  question: string
-  // true：要看畫面才答得出來，後端用題目文字問 AI（扣次數）；false：網站寫好的固定答案
-  ai?: boolean
-}
-
-export interface AssistantQuickAnswersResponse {
-  pages: Record<string, { label?: string; prompts: AssistantQuickPrompt[] }>
-  glossary?: { id: string; term: string; aliases?: string[]; chapter?: string }[]
-}
-
 // ---- 送出問題（NDJSON 串流） ----
 export interface AssistantSendPayload {
-  // 帶 quickId 或 regenerateOf 時可以省略
+  // 帶 regenerateOf 時可以省略
   content?: string
   context?: AssistantContext
-  quickId?: string
   // 「上網查」（D5）
   search?: boolean
   // 重新產生（或上網查）：聊天室最後一則 AI 回答的 id；新的完成後舊的那則由後端刪掉

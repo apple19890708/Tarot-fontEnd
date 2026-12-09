@@ -4,7 +4,6 @@ import type {
   AssistantConversationResponse,
   AssistantConversationsResponse,
   AssistantMessagesResponse,
-  AssistantQuickAnswersResponse,
   AssistantSendPayload,
   AssistantStreamEvent,
   AssistantUsage,
@@ -50,11 +49,6 @@ export function deleteAssistantConversation(id: string) {
 
 export function fetchAssistantUsage() {
   return request<AssistantUsage>(`${BASE}/usage`)
-}
-
-// 全部頁面的快速提問與名詞清單（D11，不含答案；後端帶 ETag，瀏覽器自己處理 304）
-export function fetchAssistantQuickAnswers() {
-  return request<AssistantQuickAnswersResponse>(`${BASE}/quick-answers`)
 }
 
 // 送出問題：NDJSON 串流（start／status／delta／citations／done／error）。停止＝中斷連線

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // AI 小助手的對話區（計畫書 2-8）：小視窗（AssistantPanel）和歷史頁（AssistantView）共用。
-// 由上往下：訊息（往上捲載入更早的）→ 聊天室太長的提示 → 快速提問 → 「已附上：…」→ 今天還可以問幾則 → 輸入框
+// 由上往下：訊息（往上捲載入更早的）→ 聊天室太長的提示 → 「已附上：…」→ 今天還可以問幾則 → 輸入框
 // - 輸入：Enter 送出、Shift+Enter 換行；注音選字中的 Enter 不送出；最多 1,000 字（快到時顯示字數）
 // - 產生中：送出鍵變成「停止」；換頁、收合都不會中斷（狀態在 useAssistant）
 // - 自動捲到底：只有原本就在底部附近時才跟著捲，使用者往上看舊訊息時不把他拉下來
@@ -10,11 +10,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AssistantMessageItem from './AssistantMessageItem.vue'
 import SkeletonBlock from '../SkeletonBlock.vue'
 import { canUseAi } from '../../lib/auth'
-import { attachedContext, dismissContext, dismissedContext, restoreContext, screenContext } from '../../lib/assistant/state'
+import { attachedContext, dismissContext, dismissedContext, restoreContext } from '../../lib/assistant/state'
 import { ASSISTANT_INPUT_LIMIT, useAssistant, type ChatMessage } from '../../lib/assistant/useAssistant'
 
 const props = defineProps<{
-  // 歷史頁：沒有「這個畫面」可附（看的是聊天紀錄本身），也不顯示快速提問
+  // 歷史頁：沒有「這個畫面」可附（看的是聊天紀錄本身）
   historyPage?: boolean
 }>()
 
@@ -36,15 +36,6 @@ function toggleAttach(attach: boolean) {
   else dismissContext()
   void nextTick(() => (attach ? dismissButton : restoreButton).value?.focus())
 }
-const page = computed(() => (props.historyPage ? '' : (screenContext.value?.page ?? '')))
-const prompts = computed(() => (page.value ? (assistant.promptsByPage.value[page.value] ?? []) : []))
-watch(
-  page,
-  (value) => {
-    if (value && canUseAi.value) void assistant.loadPrompts()
-  },
-  { immediate: true },
-)
 
 const lastAnswerId = computed(() => [...messages.value].reverse().find((item) => item.role === 'assistant')?.id ?? null)
 
@@ -100,12 +91,6 @@ function resizeInput() {
   el.style.overflowY = el.scrollHeight > 168 ? 'auto' : 'hidden'
 }
 
-function askQuick(prompt: { id: string; question: string }) {
-  if (generating.value || !canUseAi.value || full.value) return
-  void assistant.send({ content: prompt.question, quickId: prompt.id, context: context.value })
-  restoreContext()
-  void nextTick(() => scrollToBottom(true))
-}
 
 function onAskAi(message: ChatMessage) {
   assistant.askAiInstead(message, context.value)
@@ -160,7 +145,7 @@ async function loadOlder() {
   if (el) el.scrollTop = el.scrollHeight - before
 }
 
-// 訊息區變矮（下方的快速提問、提示晚一點才出現，手機鍵盤彈出）：原本在底部就維持在底部，最後一則不會被蓋住
+// 訊息區變矮（下方的提示晚一點才出現，手機鍵盤彈出）：原本在底部就維持在底部，最後一則不會被蓋住
 let resizeObserver: ResizeObserver | null = null
 onMounted(() => {
   assistant.ensureLoaded()
@@ -230,7 +215,7 @@ const CHIP = 'cursor-pointer border border-line bg-surface px-2.5 py-1 text-left
         <p class="text-caption text-ink-muted">這項功能和 AI 解讀用同一個權限，需要管理者逐一開通，請聯絡管理者。</p>
       </div>
 
-      <!-- 下方：提示、快速提問、已附上、次數、輸入框 -->
+      <!-- 下方：提示、已附上、次數、輸入框 -->
       <div v-else class="space-y-2 border-t border-line px-3 py-2 sm:px-4">
         <!-- 聊天室太長（2-5）：開新聊天室並接續；滿了就不能再送出 -->
         <div v-if="activeConversation?.nearLimit || activeConversation?.full" class="flex flex-wrap items-center gap-2 border border-warn/40 bg-tint/5 px-3 py-2">
@@ -239,11 +224,6 @@ const CHIP = 'cursor-pointer border border-line bg-surface px-2.5 py-1 text-left
           </p>
           <button type="button" :class="CHIP" :disabled="generating" @click="continueInNew">開新聊天室並接續</button>
           <p v-if="continueError" class="w-full text-caption text-danger" role="alert">{{ continueError }}</p>
-        </div>
-
-        <!-- 快速提問：題目與答案都是後端寫好的（D11）；有固定答案的（ai: false）不扣次數，次數用完也能按 -->
-        <div v-if="prompts.length && !draft && !full" class="flex flex-wrap gap-1.5" aria-label="快速提問">
-          <button v-for="prompt in prompts" :key="prompt.id" type="button" :class="CHIP" :disabled="generating || (outOfQuota && prompt.ai !== false)" @click="askQuick(prompt)">{{ prompt.question }}</button>
         </div>
 
         <!-- 已附上的畫面：只送定位，可以拿掉（這一則不附）；拿掉後同一個位置可以再加回來 -->
