@@ -166,7 +166,14 @@ const CHIP = 'cursor-pointer border border-line bg-surface px-2.5 py-1 text-left
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
       <!-- 訊息（沒有 AI 權限也看得到自己以前的紀錄：讀歷史只要登入） -->
-      <div ref="scroller" class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4" aria-live="polite" @scroll.passive="onScroll">
+      <!-- 歷史頁的對話欄很寬：每則限寬置中，一行不會長到難讀（小視窗本來就窄） -->
+      <div
+        ref="scroller"
+        class="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
+        :class="historyPage ? '[&>*]:mx-auto [&>*]:max-w-[40rem]' : ''"
+        aria-live="polite"
+        @scroll.passive="onScroll"
+      >
         <div v-if="hasOlderMessages" class="flex justify-center">
           <button type="button" :class="CHIP" :disabled="loadingOlder" @click="loadOlder">{{ loadingOlder ? '載入中…' : '載入更早的訊息' }}</button>
         </div>

@@ -11,6 +11,8 @@
 
 @theme {
   --font-pixel: 'Fusion Pixel', 'Noto Serif TC', monospace;
+  /* 長段落的對話文字（AI 小助手）：無襯線字在窄欄裡比襯線字好讀。不另外下載字型，用系統內建的 */
+  --font-reading: 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', 'Heiti TC', system-ui, sans-serif;
 }
 
 /* RWD 字級規範（說明見 .claude/skills/ui-check/SKILL.md）：
@@ -29,6 +31,9 @@
   --text-caption--line-height: 1.6;
   --text-button: var(--fs-button);
   --text-button--line-height: 1.4;
+  /* 窄欄裡的長段落對話（AI 小助手）：比內文小一點、行高鬆一點，一行放得下約 28 個字 */
+  --text-chat: var(--fs-chat);
+  --text-chat--line-height: 1.75;
 }
 
 /* 語意色（日夜模式，計畫書 doc/v18-day-mode-plan.md 2.2）：
@@ -231,6 +236,7 @@
   --fs-body: 14px;
   --fs-caption: 13px;
   --fs-button: 14px;
+  --fs-chat: 14px;
 }
 
 /* l：601～1919px（以 1440 為設計基準，平板也落在這一級） */
@@ -242,6 +248,7 @@
     --fs-body: 16px;
     --fs-caption: 14px;
     --fs-button: 14px;
+    --fs-chat: 15px;
   }
 }
 
@@ -254,6 +261,7 @@
     --fs-body: 18px;
     --fs-caption: 16px;
     --fs-button: 16px;
+    --fs-chat: 16px;
   }
 }
 

@@ -56,16 +56,22 @@ async function copy() {
 onBeforeUnmount(() => clearTimeout(copyTimer))
 
 const ACTION = 'inline-flex min-h-8 cursor-pointer items-center gap-1 border border-line bg-surface px-2.5 text-button text-ink-soft transition hover:bg-tint/10 hover:text-ink active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60'
+// 回答的排版（2026-12-09 使用者：「這排版跟文字大小讓我閱讀的很痛苦」）：
+// - 無襯線、text-chat（比內文小一階、行高 1.75），窄欄裡一行約 28 字
+// - 粗體只加粗、不換顏色（整段金色粗體會一直打斷視線）
+// - 段落、小標、清單之間拉開距離，不要看起來像一整片字
 const PROSE =
-  'min-w-0 space-y-2 break-words text-body text-ink [&_a]:text-info [&_a]:underline [&_h2]:mt-3 [&_h2]:font-bold [&_h2]:text-ink [&_h3]:mt-2 [&_h3]:font-bold ' +
-  '[&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_strong]:font-bold [&_strong]:text-accent [&_ul]:list-disc [&_ul]:pl-5'
+  'min-w-0 space-y-3 break-words font-reading text-chat text-ink [&_a]:text-info [&_a]:underline ' +
+  '[&_h2]:mt-5 [&_h2]:text-body [&_h2]:font-bold [&_h2]:text-ink [&_h3]:mt-4 [&_h3]:font-bold [&_h3]:text-ink ' +
+  '[&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:mt-1.5 [&_li]:pl-0.5 [&_li::marker]:text-ink-muted ' +
+  '[&_pre]:overflow-x-auto [&_strong]:font-bold [&_strong]:text-ink'
 </script>
 
 <template>
   <!-- 使用者的問題：靠右 -->
   <div v-if="isUser" class="flex flex-col items-end gap-1">
     <p v-if="message.contextLabel" class="max-w-[85%] truncate text-caption text-ink-muted" :title="message.contextLabel">在「{{ message.contextLabel }}」問</p>
-    <p class="max-w-[85%] whitespace-pre-wrap break-words border border-accent-hue/30 bg-accent-soft px-3 py-2 text-body text-ink">{{ message.content }}</p>
+    <p class="max-w-[85%] whitespace-pre-wrap break-words border border-accent-hue/30 bg-accent-soft px-3 py-2 font-reading text-chat text-ink">{{ message.content }}</p>
   </div>
 
   <!-- 回答：靠左、整寬 -->

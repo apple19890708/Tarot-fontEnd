@@ -39,7 +39,7 @@ const RULES = [
     level: 'error',
     pattern: /(?<![\w-])(?:[\w-]+:)*text-(?:xs|sm|base|lg|[2-9]?xl|\[\d+(?:\.\d+)?(?:px|rem|em)\])(?![\w-])/g,
     skipLine: (line) => line.includes('font-pixel'),
-    message: '字級用語意 class：text-display／title／subtitle／body／caption／button（像素字 font-pixel 例外）。',
+    message: '字級用語意 class：text-display／title／subtitle／body／caption／button（窄欄長段落對話用 text-chat；像素字 font-pixel 例外）。',
   },
   {
     id: 'legacy-color',
