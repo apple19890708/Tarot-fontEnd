@@ -21,6 +21,7 @@ import {
   UnauthorizedError,
 } from '../../lib/api'
 import { confirmDialog } from '../../lib/confirm'
+import { recordContext } from '../../lib/assistant/context'
 import { useAssistantContext } from '../../lib/assistant/state'
 import { smoothScrollTo } from '../../lib/motion'
 import { useThothNarration } from '../../lib/useThothNarration'
@@ -37,16 +38,21 @@ const listStatus = ref<'loading' | 'ready' | 'error'>('loading')
 const listError = ref('')
 
 const selectedId = computed(() => (typeof route.query.id === 'string' ? route.query.id : ''))
-// AI 小助手的畫面脈絡（v32 2-2）：正在看哪一筆紀錄（只送 id，後端只查本人的）
-useAssistantContext(() => {
-  const id = selectedId.value
-  if (!id) return null
-  const question = list.value.find((item) => item.id === id)?.question || detail.value?.question || ''
-  return { page: String(route.name ?? ''), label: `托特紀錄「${question || '沒有寫問題'}」`.slice(0, 60), refs: { record: { kind: 'thoth', id } } }
-})
 const detail = ref<ThothReadingDetail | null>(null)
 const detailLoading = ref(false)
 const detailError = ref('')
+// AI 小助手的畫面脈絡（v32 2-2）：正在看哪一筆紀錄（只送 id，後端只查本人的）。
+// 紀錄載到、而且就是網址那一筆才附上（2026-12-09 審查 S12：還沒載到、載入失敗、id 格式不對時不附）
+useAssistantContext(() =>
+  recordContext({
+    page: String(route.name ?? ''),
+    kind: 'thoth',
+    kindLabel: '托特紀錄',
+    routeId: selectedId.value,
+    detail: detail.value,
+    summaryQuestion: list.value.find((item) => item.id === selectedId.value)?.question,
+  }),
+)
 
 // 排列圖要完整的牌陣定義、牌義與對照資料在 /cards（api.ts 快取）；載不到只是少了排列圖或牌義，紀錄照常顯示
 const spreads = ref<ThothSpread[]>([])

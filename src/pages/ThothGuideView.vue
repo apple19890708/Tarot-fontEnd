@@ -26,6 +26,8 @@ import ThothGuideToc from '../components/thoth/ThothGuideToc.vue'
 import type { GuideNoteItem, GuidePanelTab, GuideTocItem } from '../components/thoth/ThothGuideToc.vue'
 import { AI_TABLE_CLASS, renderAiMarkdown } from '../lib/aiMarkdown'
 import { fetchThothGuide, fetchThothGuideReadings } from '../lib/api'
+import { guideContext, pickRegionInView } from '../lib/assistant/context'
+import type { ViewRect, ViewRegion } from '../lib/assistant/context'
 import { useAssistantContext } from '../lib/assistant/state'
 import { isLoggedIn } from '../lib/auth'
 import { confirmDialog } from '../lib/confirm'
@@ -660,26 +662,61 @@ let lastWidth = typeof window === 'undefined' ? 0 : window.innerWidth
 function rememberView() {
   if (resizing) return
   viewAnchor = blockAtView()
-  viewHeading.value = (viewAnchor && pageBlocks().find((block) => block.el === viewAnchor)?.heading) || ''
+  rememberReading()
 }
 
-// AI 小助手的畫面脈絡（v32 2-2）：章節＋正在看的小節（跟著翻頁、捲動更新）。只送定位，內容由後端自己查；
-// AI 解讀案例集的「案例 N」附上第 N 個案例的 key，後端會附上那個案例的牌與標示
-const viewHeading = ref('')
-const readingKeys = computed(() => segments.value.flatMap((segment) => (segment.type === 'reading' ? [segment.key] : [])))
-useAssistantContext(() => {
-  const current = chapter.value
-  const heading = viewHeading.value && viewHeading.value !== current.title ? viewHeading.value : ''
-  const caseNumber = /^案例\s*(\d+)/.exec(heading)?.[1]
-  const caseKey = caseNumber ? readingKeys.value[Number(caseNumber) - 1] : undefined
-  const short = caseNumber ? `案例 ${caseNumber}` : heading
-  const label = `托特學習手冊・${chapterLabel(current.number)}${short ? ` ${short}` : `「${current.title}」`}`.slice(0, 60)
-  return {
-    page: String(route.name ?? 'thoth-guide'),
-    label,
-    refs: { guide: { chapter: current.slug, ...(caseKey ? { section: caseKey } : {}) } },
+// AI 小助手的畫面脈絡（v32 2-2）：章節＋第 7 章正在看的案例（跟著翻頁、捲動更新）。只送定位，內容由後端自己查。
+// - 第 7 章（AI 解讀案例集）：用「畫面上正在看的那個案例元素」（ThothGuideReading 的 data-reading-key）決定附上哪個案例。
+//   原本從段落所在的標題「案例 N」反推：案例本體不是段落，手機捲到案例 N 的後半時找到的是下面「案例 N+1」的標題，附錯案例（2026-12-09 審查 M6）
+// - 其他章：小節沒有穩定的 id（後端對其他章的 section 只會原樣寫成「段落：xxx」），label 只寫到章，不寫 AI 拿不到的小節名或牌名（S13）
+// 記下案例屬於哪一章，換章時清掉；換章的那一瞬間舊章的案例也不會配到新章（guideContext 會比對章節）
+const viewReading = ref<{ chapter: string; key: string } | null>(null)
+// 一個案例＝它前面的「### 案例 N」標題與引言（章節文字裡、標題之後的段落）＋案例本體；h2 代表換了一組，前面的標題不算
+const READING_PARTS = `${ANNOTATABLE} :is(h2, h3), [data-reading-key]`
+function readingRegions(box: HTMLElement): ViewRegion<string>[] {
+  const regions: ViewRegion<string>[] = []
+  let lead: Element | null = null
+  for (const el of box.querySelectorAll<HTMLElement>(READING_PARTS)) {
+    const key = el.dataset.readingKey
+    if (key === undefined) {
+      lead = el.tagName === 'H3' ? el : null
+      continue
+    }
+    const parts: Element[] = []
+    for (let node = lead; node; node = node.nextElementSibling) parts.push(node)
+    parts.push(el)
+    lead = null
+    // getClientRects：書本模式跨欄、跨頁的案例一欄一塊
+    regions.push({ key, rects: parts.flatMap((part) => Array.from(part.getClientRects())) })
   }
-})
+  return regions
+}
+// 畫面上看得到的範圍：書本模式是書頁的框（別的跨頁被位移到框外）；手機是頂欄下方到視窗底
+function viewRect(): ViewRect {
+  const box = viewport.value
+  if (bookMode.value && box) return box.getBoundingClientRect()
+  return { top: VIEW_TOP, bottom: window.innerHeight, left: 0, right: window.innerWidth }
+}
+function rememberReading() {
+  const box = flow.value
+  const key = box && needsReadings.value ? pickRegionInView(readingRegions(box), viewRect()) : null
+  const slug = chapter.value.slug
+  if (key === (viewReading.value?.key ?? null) && (!key || viewReading.value?.chapter === slug)) return
+  viewReading.value = key ? { chapter: slug, key } : null
+}
+watch(
+  () => chapter.value.slug,
+  () => (viewReading.value = null),
+)
+const readingKeys = computed(() => segments.value.flatMap((segment) => (segment.type === 'reading' ? [segment.key] : [])))
+useAssistantContext(() =>
+  guideContext({
+    page: String(route.name ?? 'thoth-guide'),
+    chapter: { slug: chapter.value.slug, label: chapterLabel(chapter.value.number), title: chapter.value.title },
+    readingKeys: readingKeys.value,
+    viewReading: viewReading.value,
+  }),
+)
 function restoreView() {
   resizing = false
   const el = viewAnchor
@@ -692,6 +729,8 @@ function restoreView() {
   } else {
     window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - VIEW_TOP })
   }
+  // 版面換了：正在看的案例重新量一次（viewAnchor 不動，連續縮放才不會越跑越遠）
+  void nextTick(rememberReading)
 }
 function onResize() {
   // 手機捲動時網址列收起來也會觸發 resize（只有高度變）：不理，否則會把人拉回去

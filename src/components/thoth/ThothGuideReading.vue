@@ -4,6 +4,7 @@
 // - 資料來自後端 GET /api/thoth/guide/readings：分析與星空由規則引擎實際算出；範例解讀是網站撰寫的（Claude 照 AI 解讀的寫法手寫），
 //   一定要標明 notice，不能讓人以為是真的 AI 輸出。前端只顯示後端的文字，不組句子
 // - 圖都沿用結果頁與案例練習（ThothGuideCase）的元件；對應資料（樹上、黃道上的位置）用 /api/thoth/guide 的 cards
+// - 外框的 data-reading-key：學習手冊用它判斷畫面上正在看哪一個案例（AI 小助手附上的案例，2026-12-09 審查 M6）
 // - 範例解讀先收起：章首請讀者先自己讀牌，再展開對照。元件裡的文字不能畫重點（和其他元件一樣，見 textAnchor 的 ANNOTATABLE）
 import { computed, ref } from 'vue'
 
@@ -67,7 +68,7 @@ const NARRATION_PROSE =
 </script>
 
 <template>
-  <figure :id="`reading-${item.key}`" class="min-w-0 space-y-4 border border-tint/20 bg-raised/60 p-3 sm:p-4">
+  <figure :id="`reading-${item.key}`" :data-reading-key="item.key" class="min-w-0 space-y-4 border border-tint/20 bg-raised/60 p-3 sm:p-4">
     <figcaption class="space-y-2">
       <p v-if="reading.question" class="font-serif text-body font-bold text-ink">問：{{ reading.question }}</p>
       <p class="text-caption text-ink-muted">{{ reading.spread.name }}</p>

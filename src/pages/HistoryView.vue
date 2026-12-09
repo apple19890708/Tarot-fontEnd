@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { confirmDialog } from '../lib/confirm'
+import { recordContext } from '../lib/assistant/context'
 import { useAssistantContext } from '../lib/assistant/state'
 
 import ExportButton from '../components/ExportButton.vue'
@@ -127,12 +128,17 @@ const isEmpty = computed(() => isListLoaded.value && readings.value.length === 0
 // 內容還沒載到之前，先用清單裡那一筆的張數決定骨架要排幾張牌，骨架才貼近真正的版面
 const selectedSummary = computed(() => readings.value.find((item) => item.id === selectedId.value) || null)
 // AI 小助手的畫面脈絡（v32 2-2）：正在看哪一筆塔羅紀錄（只送 id，後端只查本人的）
-useAssistantContext(() => {
-  const id = selectedId.value
-  if (!id) return null
-  const question = selectedSummary.value?.question || ''
-  return { page: String(route.name ?? 'history'), label: `塔羅紀錄「${question || '沒有寫問題'}」`.slice(0, 60), refs: { record: { kind: 'tarot', id } } }
-})
+// 紀錄載到、而且就是網址那一筆才附上（2026-12-09 審查 S12：還沒載到、載入失敗、id 格式不對時不附）
+useAssistantContext(() =>
+  recordContext({
+    page: String(route.name ?? 'history'),
+    kind: 'tarot',
+    kindLabel: '塔羅紀錄',
+    routeId: selectedId.value,
+    detail: detail.value ? { id: detail.value.id, question: detail.value.reading.question } : null,
+    summaryQuestion: selectedSummary.value?.question,
+  }),
+)
 const skeletonCardCount = computed(() => selectedSummary.value?.cardCount || 3)
 // 牌卡區是兩欄，骨架排滿兩格就夠，再多只是讓等待的畫面變長
 const skeletonPanelCount = computed(() => Math.min(skeletonCardCount.value, 2))
