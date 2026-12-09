@@ -279,9 +279,9 @@ const TEXT_BUTTON =
         </div>
       </aside>
 
-      <!-- 右：對話（手機在選了聊天室時才顯示） -->
-      <div class="min-h-0 min-w-0 flex-col md:flex" :class="showingChat ? 'flex' : 'hidden'">
-        <div class="flex items-center gap-2 border-b border-line bg-raised px-3 py-2">
+      <!-- 右：對話（手機在選了聊天室時才顯示）；和右下角的小視窗一樣固定淺色（.light-sheet），頁面本身照網站主題 -->
+      <div class="light-sheet min-h-0 min-w-0 flex-col bg-float md:flex" :class="showingChat ? 'flex' : 'hidden'">
+        <div class="flex items-center gap-2 border-b-2 border-float-line/40 bg-float-bar px-3 py-2">
           <button type="button" :class="TEXT_BUTTON" class="md:hidden" @click="backToList">← 列表</button>
           <h2 class="min-w-0 flex-1 truncate text-subtitle text-ink" :title="activeConversation?.title">
             {{ activeConversation?.title || (activeId ? '聊天室' : '新聊天室') }}

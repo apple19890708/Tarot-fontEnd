@@ -116,7 +116,7 @@ const HEAD_BUTTON =
     <section
       v-show="assistantOpen"
       ref="panel"
-      class="fixed inset-0 z-[46] flex flex-col bg-float text-ink sm:inset-auto sm:bottom-4 sm:right-4 sm:z-[42] sm:h-[min(720px,calc(100dvh-8rem))] sm:w-[min(480px,calc(100vw-2rem))] sm:border-2 sm:border-float-line sm:shadow-[6px_6px_0_var(--c-shade),0_16px_48px_var(--c-shade)] md:bottom-8 md:right-8"
+      class="light-sheet fixed inset-0 z-[46] flex flex-col bg-float text-ink sm:inset-auto sm:bottom-4 sm:right-4 sm:z-[42] sm:h-[min(720px,calc(100dvh-8rem))] sm:w-[min(480px,calc(100vw-2rem))] sm:border-2 sm:border-float-line sm:shadow-[6px_6px_0_var(--c-shade),0_16px_48px_var(--c-shade)] md:bottom-8 md:right-8"
       :role="modal ? 'dialog' : 'region'"
       :aria-modal="modal ? 'true' : undefined"
       aria-labelledby="assistant-panel-title"

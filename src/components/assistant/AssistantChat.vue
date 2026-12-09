@@ -26,8 +26,8 @@ const scroller = ref<HTMLElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null)
 
 const context = computed(() => (props.historyPage ? null : attachedContext.value))
-// 下方輸入區：小視窗用浮動面板的深色列，和對話區分開；歷史頁在頁面裡，維持一般的分隔線
-const BAR = computed(() => (props.historyPage ? 'border-t border-line' : 'border-t-2 border-float-line/40 bg-float-bar'))
+// 下方輸入區：淺灰紫的列加分隔線，和對話區分開（小視窗與歷史頁的對話欄都是固定淺色的 .light-sheet）
+const BAR = 'border-t-2 border-float-line/40 bg-float-bar'
 // 按 × 拿掉的那一份：原位置顯示「＋ 附上」可以加回來
 const dismissed = computed(() => (props.historyPage ? null : dismissedContext.value))
 // × 與「＋ 附上」在同一個位置輪流出現：按了之後焦點交給另一顆，用鍵盤的人可以馬上按回來
