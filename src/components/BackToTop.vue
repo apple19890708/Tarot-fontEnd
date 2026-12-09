@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { smoothScrollTo } from '../lib/motion'
 
 // 結果頁很長，往下捲超過一個畫面高就浮出這顆按鈕，點了回到最上面。
+// 位置疊在 AI 小助手按鈕（AssistantLauncher：bottom-4／md:bottom-8，48px 高）上面，兩顆不互相蓋住（v32 2-8）
 const visible = ref(false)
 
 function update() {
@@ -46,7 +47,7 @@ onBeforeUnmount(() => {
       <button
         v-if="visible"
         type="button"
-        class="fixed bottom-20 right-4 z-40 md:bottom-8 md:right-8 flex h-12 w-12 cursor-pointer items-center justify-center border-2 border-[#3a1a08] bg-orange-400 text-white shadow-[inset_3px_3px_0_#fdba74,inset_-3px_-3px_0_#c2410c,4px_4px_0_#3a1a08] transition-transform [transition-timing-function:steps(2)] hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-[inset_3px_3px_0_#fdba74,inset_-3px_-3px_0_#c2410c,2px_2px_0_#3a1a08]"
+        class="fixed bottom-20 right-4 z-40 md:bottom-24 md:right-8 flex h-12 w-12 cursor-pointer items-center justify-center border-2 border-[#3a1a08] bg-orange-400 text-white shadow-[inset_3px_3px_0_#fdba74,inset_-3px_-3px_0_#c2410c,4px_4px_0_#3a1a08] transition-transform [transition-timing-function:steps(2)] hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-[inset_3px_3px_0_#fdba74,inset_-3px_-3px_0_#c2410c,2px_2px_0_#3a1a08]"
         aria-label="回到頂端"
         @click="toTop"
       >

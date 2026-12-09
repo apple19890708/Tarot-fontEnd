@@ -46,7 +46,7 @@ const RULES = [
     level: 'error',
     pattern:
       /(?<![\w-])(?:[\w-]+:)*(?:(?:bg|text|border|ring|from|to|via)-\[#[0-9a-fA-F]{3,8}\]|(?:bg|border)-(?:white|black)\/\d+|(?:text|bg|border)-(?:stone|amber|rose|emerald|sky|slate|zinc|neutral|gray|red|green|yellow|orange|teal|cyan|indigo|violet|purple|pink|lime|blue)-\d{2,3}(?:\/\d+)?)(?![\w-])/g,
-    // 刻意固定色、不分日夜的地方：管理頁（像素＋和紙）、像素夜景（扇形牌堆、飛牌、背景、回到頂端）
+    // 刻意固定色、不分日夜的地方：管理頁（像素＋和紙）、像素夜景（扇形牌堆、飛牌、背景、回到頂端、AI 小助手的按鈕）
     exempt: [
       'src/pages/AdminUsers.vue',
       'src/components/AdminUserDialog.vue',
@@ -54,6 +54,7 @@ const RULES = [
       'src/components/FlyingCard.vue',
       'src/components/PixelWorld.vue',
       'src/components/BackToTop.vue',
+      'src/components/assistant/AssistantLauncher.vue',
     ],
     // 和紙色票（我的紀錄、紙主題，兩種模式都一樣）可以直接寫
     when: (m) => !/text-stone-(?:400|500|600|700)\b/.test(m[0]) && !WASHI.has((/#([0-9a-fA-F]{3,8})/.exec(m[0])?.[1] ?? '').toLowerCase()),

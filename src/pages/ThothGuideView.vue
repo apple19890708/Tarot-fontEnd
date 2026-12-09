@@ -26,6 +26,7 @@ import ThothGuideToc from '../components/thoth/ThothGuideToc.vue'
 import type { GuideNoteItem, GuidePanelTab, GuideTocItem } from '../components/thoth/ThothGuideToc.vue'
 import { AI_TABLE_CLASS, renderAiMarkdown } from '../lib/aiMarkdown'
 import { fetchThothGuide, fetchThothGuideReadings } from '../lib/api'
+import { useAssistantContext } from '../lib/assistant/state'
 import { isLoggedIn } from '../lib/auth'
 import { confirmDialog } from '../lib/confirm'
 import { bookmarkAnchorOf, locateBookmark } from '../lib/thoth/guideBookmarks'
@@ -657,8 +658,28 @@ let resizeTimer = 0
 let rememberTimer = 0
 let lastWidth = typeof window === 'undefined' ? 0 : window.innerWidth
 function rememberView() {
-  if (!resizing) viewAnchor = blockAtView()
+  if (resizing) return
+  viewAnchor = blockAtView()
+  viewHeading.value = (viewAnchor && pageBlocks().find((block) => block.el === viewAnchor)?.heading) || ''
 }
+
+// AI 小助手的畫面脈絡（v32 2-2）：章節＋正在看的小節（跟著翻頁、捲動更新）。只送定位，內容由後端自己查；
+// AI 解讀案例集的「案例 N」附上第 N 個案例的 key，後端會附上那個案例的牌與標示
+const viewHeading = ref('')
+const readingKeys = computed(() => segments.value.flatMap((segment) => (segment.type === 'reading' ? [segment.key] : [])))
+useAssistantContext(() => {
+  const current = chapter.value
+  const heading = viewHeading.value && viewHeading.value !== current.title ? viewHeading.value : ''
+  const caseNumber = /^案例\s*(\d+)/.exec(heading)?.[1]
+  const caseKey = caseNumber ? readingKeys.value[Number(caseNumber) - 1] : undefined
+  const short = caseNumber ? `案例 ${caseNumber}` : heading
+  const label = `托特學習手冊・第 ${current.number} 章${short ? ` ${short}` : `「${current.title}」`}`.slice(0, 60)
+  return {
+    page: String(route.name ?? 'thoth-guide'),
+    label,
+    refs: { guide: { chapter: current.slug, ...(caseKey ? { section: caseKey } : {}) } },
+  }
+})
 function restoreView() {
   resizing = false
   const el = viewAnchor

@@ -52,6 +52,7 @@
 - `src/components/MemberMenu.vue`：頂欄的會員頭像選單（v26 計畫 3），頁面清單來自 `App.vue` 的 `navRoutes`；分類與順序看路由的 `meta.menuGroup`（tarot／stock）與 `meta.menuOrder`
 - `src/pages/HistoryView.vue`：塔羅紀錄（`/history`）與股市分析紀錄（`/market/records`）共用，分頁由路由的 `meta.recordTabs` 決定（2026-11-20 拆掉「我的紀錄」）
 - `src/pages/CalendarView.vue`：占卜月曆（每日一牌＋月曆，FullCalendar）；`src/lib/dailyCard.ts`：每日一牌的彈窗與訪客領取
+- AI 小助手（v32，計畫書在後端 `doc/v32-ai-assistant-plan.md`）：輕量狀態與畫面脈絡 `src/lib/assistant/state.ts`（各頁用 `useAssistantContext` 登記「在哪一頁、看哪一筆」，只送 id）、聊天室與串流 `src/lib/assistant/useAssistant.ts`、元件 `src/components/assistant/`（按鈕由 `App.vue` 登入後才非同步載入）、歷史頁 `src/pages/AssistantView.vue`（`/assistant`）
 - `src/components/journal/`：占卜日記（Tiptap 編輯器、唯讀顯示、時間軸）；設定在 `src/lib/journalEditor.ts`，節點白名單要和後端 `services/journalContent.js` 一起改
 
 ## 編輯規則

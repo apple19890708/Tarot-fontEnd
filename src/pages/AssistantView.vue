@@ -1,0 +1,295 @@
+<script setup lang="ts">
+// AI 小助手的歷史紀錄頁 /assistant（計畫書 2-8，v32 階段 6）。
+// - 桌機：左邊聊天室列表（搜尋標題、釘選、改名、刪除），右邊對話，可以直接繼續聊
+// - 手機：列表 → 內容兩層；網址的 ?c=<聊天室 id>（新聊天室是 ?c=new）決定看哪一層，上一頁回到列表、重新整理停在原本的聊天室
+// - 對話與小視窗是同一份狀態（useAssistant）：在這裡問的，打開小視窗也看得到；小視窗正在產生的，這裡也跟著顯示
+// - 讀歷史、改名、刪除只要登入（被收回 AI 權限的人仍然看得到、刪得掉自己的紀錄）；繼續問要 AI 權限
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+
+import AssistantChat from '../components/assistant/AssistantChat.vue'
+import SkeletonBlock from '../components/SkeletonBlock.vue'
+import { canUseAi } from '../lib/auth'
+import { assistantPageViewing } from '../lib/assistant/state'
+import { useAssistant } from '../lib/assistant/useAssistant'
+import { confirmDialog } from '../lib/confirm'
+
+const route = useRoute()
+const router = useRouter()
+const assistant = useAssistant()
+const { sortedConversations, conversationsState, conversationsError, activeId, activeConversation, generating, loadingMore } = assistant
+
+// ---- 網址 ?c= 與目前的聊天室 ----
+const queryId = computed(() => (typeof route.query.c === 'string' ? route.query.c : ''))
+// 手機看哪一層：網址有 ?c 就是內容
+const showingChat = computed(() => Boolean(queryId.value))
+
+function applyQuery() {
+  const id = queryId.value
+  if (!id) return
+  const target = id === 'new' ? null : id
+  if (target !== activeId.value) assistant.selectConversation(target)
+}
+watch(queryId, applyQuery)
+
+function open(id: string | null) {
+  void router.push({ query: { ...route.query, c: id ?? 'new' } })
+}
+function backToList() {
+  const { c: _c, ...rest } = route.query
+  void router.push({ query: rest })
+}
+
+// 聊天室在別的地方換了（第一題送出後建立、接續到新的聊天室）：網址跟著換，不留歷史
+watch(activeId, (id) => {
+  assistantPageViewing.value = id
+  if (showingChat.value && queryId.value !== (id ?? 'new')) void router.replace({ query: { ...route.query, c: id ?? 'new' } })
+})
+
+onMounted(() => {
+  assistant.ensureLoaded()
+  applyQuery()
+  assistantPageViewing.value = activeId.value
+})
+onBeforeUnmount(() => {
+  assistantPageViewing.value = null
+})
+
+// ---- 搜尋（標題；只搜已經載入的，還有更多時提示） ----
+const keyword = ref('')
+const filtered = computed(() => {
+  const word = keyword.value.trim().toLowerCase()
+  if (!word) return sortedConversations.value
+  return sortedConversations.value.filter((item) => (item.title || '').toLowerCase().includes(word))
+})
+
+function formatTime(value?: string) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
+// ---- 改名、釘選、刪除 ----
+const actionError = ref('')
+const busyId = ref<string | null>(null)
+const renamingId = ref<string | null>(null)
+const renameDraft = ref('')
+const renameInput = ref<HTMLInputElement[] | HTMLInputElement | null>(null)
+const TITLE_MAX = 40
+
+function startRename(id: string, title: string) {
+  renamingId.value = id
+  renameDraft.value = title
+  actionError.value = ''
+  void nextTick(() => {
+    const el = Array.isArray(renameInput.value) ? renameInput.value[0] : renameInput.value
+    el?.focus()
+    el?.select()
+  })
+}
+function cancelRename() {
+  renamingId.value = null
+}
+async function saveRename(id: string) {
+  const title = renameDraft.value.trim()
+  if (!title || title.length > TITLE_MAX) return
+  busyId.value = id
+  actionError.value = ''
+  try {
+    await assistant.renameConversation(id, title)
+    renamingId.value = null
+  } catch (err) {
+    actionError.value = err instanceof Error ? err.message : '改名失敗'
+  } finally {
+    busyId.value = null
+  }
+}
+function onRenameKey(event: KeyboardEvent, id: string) {
+  if (event.isComposing || event.keyCode === 229) return
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    void saveRename(id)
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    cancelRename()
+  }
+}
+
+async function pin(id: string) {
+  busyId.value = id
+  actionError.value = ''
+  try {
+    await assistant.togglePin(id)
+  } catch (err) {
+    actionError.value = err instanceof Error ? err.message : '釘選失敗'
+  } finally {
+    busyId.value = null
+  }
+}
+
+async function remove(id: string, title: string) {
+  const ok = await confirmDialog({
+    title: '刪除聊天室',
+    message: `確定要刪除「${title || '未命名的聊天室'}」？裡面的對話會一起刪掉，無法復原。`,
+    confirmText: '刪除',
+    danger: true,
+  })
+  if (!ok) return
+  busyId.value = id
+  actionError.value = ''
+  try {
+    const wasActive = activeId.value === id
+    await assistant.removeConversation(id)
+    if (wasActive && showingChat.value) backToList()
+  } catch (err) {
+    actionError.value = err instanceof Error ? err.message : '刪除失敗'
+  } finally {
+    busyId.value = null
+  }
+}
+
+const ICON_BUTTON =
+  'flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center border border-transparent text-ink-soft transition hover:border-line hover:bg-tint/10 hover:text-ink active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60'
+const TEXT_BUTTON =
+  'min-h-9 shrink-0 cursor-pointer border border-line bg-surface px-3 text-button text-ink-soft transition hover:bg-tint/10 hover:text-ink active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60'
+</script>
+
+<template>
+  <section class="mx-auto flex w-full max-w-6xl flex-col gap-3">
+    <header class="on-scene flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <h1 class="text-display font-semibold text-ink">AI 小助手</h1>
+        <p class="text-caption text-ink-soft">全部聊天室都在這裡，點進去可以接著問；右下角的小視窗也是同一份紀錄。</p>
+      </div>
+    </header>
+
+    <div
+      class="grid h-[calc(100dvh-11rem)] min-h-[28rem] grid-cols-1 overflow-hidden border-2 border-frame bg-surface/95 md:grid-cols-[19rem_minmax(0,1fr)]"
+    >
+      <!-- 左：聊天室列表（手機在沒選聊天室時才顯示） -->
+      <aside class="min-h-0 flex-col border-line md:flex md:border-r" :class="showingChat ? 'hidden' : 'flex'" aria-label="聊天室列表">
+        <div class="space-y-2 border-b border-line p-3">
+          <button
+            type="button"
+            class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1 border border-accent-hue/50 bg-accent-hue/15 text-button text-accent transition hover:bg-accent-hue/25 active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60"
+            :disabled="!canUseAi || generating"
+            :title="canUseAi ? '' : 'AI 小助手尚未開通'"
+            @click="open(null)"
+          >
+            ＋ 新聊天室
+          </button>
+          <label class="sr-only" for="assistant-search">搜尋聊天室標題</label>
+          <input
+            id="assistant-search"
+            v-model="keyword"
+            type="search"
+            class="min-h-10 w-full border border-line bg-surface px-3 text-body text-ink placeholder:text-ink-muted focus:border-accent-hue/60 focus:outline-none"
+            placeholder="搜尋標題"
+          />
+        </div>
+
+        <p v-if="actionError" class="border-b border-line bg-danger-hue/10 px-3 py-2 text-caption text-danger" role="alert">{{ actionError }}</p>
+
+        <div class="min-h-0 flex-1 overflow-y-auto">
+          <!-- 載入中：和列表同樣的一列兩行 -->
+          <ul v-if="conversationsState === 'loading' || conversationsState === 'idle'" class="divide-y divide-line" aria-hidden="true">
+            <li v-for="n in 6" :key="n" class="flex items-center gap-2 px-3 py-2.5">
+              <div class="min-w-0 flex-1 space-y-1.5">
+                <SkeletonBlock class="h-4 w-4/5 rounded-none" />
+                <SkeletonBlock class="h-3.5 w-24 rounded-none" />
+              </div>
+              <SkeletonBlock class="h-8 w-8 rounded-none" />
+              <SkeletonBlock class="h-8 w-8 rounded-none" />
+              <SkeletonBlock class="h-8 w-8 rounded-none" />
+            </li>
+          </ul>
+
+          <div v-else-if="conversationsState === 'error'" class="m-3 space-y-2 border border-danger-hue/40 bg-danger-hue/10 p-3" role="alert">
+            <p class="text-body text-danger">{{ conversationsError }}</p>
+            <button type="button" :class="TEXT_BUTTON" @click="assistant.loadConversations()">重試</button>
+          </div>
+
+          <p v-else-if="!sortedConversations.length" class="p-4 text-body text-ink-muted">還沒有聊天室。按「新聊天室」或右下角的按鈕開始問。</p>
+          <p v-else-if="!filtered.length" class="p-4 text-body text-ink-muted">找不到標題有「{{ keyword }}」的聊天室。</p>
+
+          <ul v-else class="divide-y divide-line">
+            <li v-for="item in filtered" :key="item.id" class="flex items-center gap-1 pr-1.5" :class="item.id === activeId ? 'bg-selected/40' : ''">
+              <!-- 改名中 -->
+              <div v-if="renamingId === item.id" class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 px-3 py-2">
+                <label class="sr-only" :for="`rename-${item.id}`">新的標題</label>
+                <input
+                  :id="`rename-${item.id}`"
+                  ref="renameInput"
+                  v-model="renameDraft"
+                  type="text"
+                  :maxlength="TITLE_MAX"
+                  class="min-h-9 w-0 min-w-[8rem] flex-1 border border-accent-hue/50 bg-surface px-2 text-body text-ink focus:outline-none"
+                  @keydown="onRenameKey($event, item.id)"
+                />
+                <button type="button" :class="TEXT_BUTTON" :disabled="busyId === item.id || !renameDraft.trim()" @click="saveRename(item.id)">
+                  {{ busyId === item.id ? '儲存中…' : '儲存' }}
+                </button>
+                <button type="button" :class="TEXT_BUTTON" @click="cancelRename">取消</button>
+              </div>
+              <template v-else>
+                <button
+                  type="button"
+                  class="min-w-0 flex-1 cursor-pointer px-3 py-2.5 text-left hover:bg-tint/10 active:bg-tint/15"
+                  :aria-current="item.id === activeId ? 'true' : undefined"
+                  @click="open(item.id)"
+                >
+                  <span class="flex min-w-0 items-center gap-1">
+                    <span v-if="item.pinned" class="shrink-0 text-caption" aria-label="已釘選">📌</span>
+                    <span class="min-w-0 truncate text-body" :class="item.id === activeId ? 'text-accent' : 'text-ink'" :title="item.title">
+                      {{ item.title || '未命名的聊天室' }}
+                    </span>
+                  </span>
+                  <span class="block text-caption text-ink-muted">
+                    {{ formatTime(item.lastMessageAt ?? item.createdAt) }}<template v-if="item.messageCount">．{{ item.messageCount }} 則</template>
+                  </span>
+                </button>
+                <!-- 釘選：已釘選的有框、圖示原色；沒釘選的圖示變灰（emoji 改不了顏色，用 grayscale） -->
+                <button
+                  type="button"
+                  :class="[ICON_BUTTON, item.pinned ? 'border-accent-hue/50 bg-accent-soft' : '']"
+                  :disabled="busyId === item.id"
+                  :aria-pressed="Boolean(item.pinned)"
+                  :aria-label="`釘選「${item.title}」`"
+                  :title="item.pinned ? '取消釘選' : '釘選'"
+                  @click="pin(item.id)"
+                >
+                  <span aria-hidden="true" :class="item.pinned ? '' : 'opacity-50 grayscale'">📌</span>
+                </button>
+                <button type="button" :class="ICON_BUTTON" :disabled="busyId === item.id" :aria-label="`改名「${item.title}」`" title="改名" @click="startRename(item.id, item.title)">
+                  <span aria-hidden="true">✎</span>
+                </button>
+                <button type="button" :class="ICON_BUTTON" :disabled="busyId === item.id" :aria-label="`刪除「${item.title}」`" title="刪除" @click="remove(item.id, item.title)">
+                  <span aria-hidden="true">🗑</span>
+                </button>
+              </template>
+            </li>
+          </ul>
+
+          <div v-if="assistant.hasMoreConversations.value && conversationsState === 'ready'" class="flex justify-center p-3">
+            <button type="button" :class="TEXT_BUTTON" :disabled="loadingMore" @click="assistant.loadMoreConversations()">
+              {{ loadingMore ? '載入中…' : keyword ? '載入更早的聊天室（一起搜尋）' : '載入更早的聊天室' }}
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右：對話（手機在選了聊天室時才顯示） -->
+      <div class="min-h-0 min-w-0 flex-col md:flex" :class="showingChat ? 'flex' : 'hidden'">
+        <div class="flex items-center gap-2 border-b border-line bg-raised px-3 py-2">
+          <button type="button" :class="TEXT_BUTTON" class="md:hidden" @click="backToList">← 列表</button>
+          <h2 class="min-w-0 flex-1 truncate text-subtitle text-ink" :title="activeConversation?.title">
+            {{ activeConversation?.title || (activeId ? '聊天室' : '新聊天室') }}
+          </h2>
+          <span v-if="activeConversation?.continuedFrom" class="hidden shrink-0 text-caption text-ink-muted sm:inline">接續自上一個聊天室</span>
+        </div>
+        <AssistantChat history-page />
+      </div>
+    </div>
+  </section>
+</template>

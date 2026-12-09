@@ -21,6 +21,7 @@ import {
   UnauthorizedError,
 } from '../../lib/api'
 import { confirmDialog } from '../../lib/confirm'
+import { useAssistantContext } from '../../lib/assistant/state'
 import { smoothScrollTo } from '../../lib/motion'
 import { useLenormandNarration } from '../../lib/useLenormandNarration'
 import type { LenormandCard, LenormandPlayingCardGuide, LenormandReadingDetail, LenormandReadingSummary, LenormandSpread } from '../../types'
@@ -36,6 +37,13 @@ const listStatus = ref<'loading' | 'ready' | 'error'>('loading')
 const listError = ref('')
 
 const selectedId = computed(() => (typeof route.query.id === 'string' ? route.query.id : ''))
+// AI 小助手的畫面脈絡（v32 2-2）：正在看哪一筆紀錄（只送 id，後端只查本人的）
+useAssistantContext(() => {
+  const id = selectedId.value
+  if (!id) return null
+  const question = list.value.find((item) => item.id === id)?.question || detail.value?.question || ''
+  return { page: String(route.name ?? ''), label: `雷諾曼紀錄「${question || '沒有寫問題'}」`.slice(0, 60), refs: { record: { kind: 'lenormand', id } } }
+})
 const detail = ref<LenormandReadingDetail | null>(null)
 const detailLoading = ref(false)
 const detailError = ref('')

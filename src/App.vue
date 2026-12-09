@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import ConfirmDialog from './components/ConfirmDialog.vue'
@@ -24,6 +24,8 @@ import { sceneBus } from './lib/sceneBus'
 
 const router = useRouter()
 const route = useRoute()
+// AI 小助手（v32）：登入後才載入，首頁的 JS 不會變大（預算 190 KB，加進來前已用 188.8）
+const AssistantLauncher = defineAsyncComponent(() => import('./components/assistant/AssistantLauncher.vue'))
 // 右上角的水晶球選單全站都有（日夜模式）；牌面風格只在看得到牌的地方出現：占卜結果（第 3 步）與我的紀錄
 // （股票分析分頁由 sectionNav.cardStyle = false 再關掉）；跳到段落由各頁登記
 const showCardStyle = computed(
@@ -253,6 +255,9 @@ router.isReady().then(() => {
 			原本這裡是單純的牌面開關，收進選單裡
 		-->
 		<FloatingMenu :cards="showCardStyle" />
+
+		<!-- AI 小助手（v32）：右下角的按鈕，點開是聊天視窗；登入後才有 -->
+		<AssistantLauncher v-if="isLoggedIn" />
 
 		<!-- 每日一牌：每天第一次打開網站時跳出 -->
 		<DailyCardDialog v-if="dailyOpen" :logged-in="isLoggedIn" @close="dailyOpen = false" />
