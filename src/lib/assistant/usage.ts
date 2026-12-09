@@ -25,7 +25,7 @@ function taipeiParts(date: Date) {
   return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour'), minute: get('minute') }
 }
 
-// 次數幾點恢復：和後端的寫法一致（「明天 0 點」，不寫 00:00）。resetAt 讀不到時只寫「明天」
+// 次數幾點恢復：和後端的寫法一致（後端 0ebada1 統一寫「台灣時間明天 0:00」：小時不補零、分鐘兩位）。resetAt 讀不到時只寫「明天」
 export function resetText(resetAt: string | null | undefined, now = new Date()) {
   if (!resetAt) return '明天'
   const date = new Date(resetAt)
@@ -33,7 +33,7 @@ export function resetText(resetAt: string | null | undefined, now = new Date()) 
   const at = taipeiParts(date)
   const today = taipeiParts(now)
   const tomorrow = taipeiParts(new Date(Date.UTC(today.year, today.month - 1, today.day + 1, 12)))
-  const time = at.minute ? `${at.hour} 點 ${at.minute} 分` : `${at.hour} 點`
+  const time = `${at.hour}:${String(at.minute).padStart(2, '0')}`
   if (at.year === today.year && at.month === today.month && at.day === today.day) return `今天 ${time}`
   if (at.year === tomorrow.year && at.month === tomorrow.month && at.day === tomorrow.day) return `明天 ${time}`
   return `${at.month}/${at.day} ${time}`
@@ -45,7 +45,7 @@ export function usageLine(usage: Usage, now = new Date()): { text: string; dange
   if (!usage) return null
   if (usage.paused) return { text: usage.paused.message, danger: true }
   if (isUsedUp(usage)) {
-    return { text: `今天的次數用完了，${resetText(usage.resetAt, now)}恢復；直接問名詞（例如「元素尊貴」）仍然會回網站寫好的說明。`, danger: true }
+    return { text: `今天的次數用完了，台灣時間${resetText(usage.resetAt, now)} 恢復；直接問名詞（例如「元素尊貴」）仍然會回網站寫好的說明。`, danger: true }
   }
   if (usage.remaining === null) return null
   const search = usage.searchRemaining !== null && usage.searchRemaining !== undefined ? `，上網查還剩 ${usage.searchRemaining} 次` : ''
@@ -61,6 +61,6 @@ export function actionAvailability(usage: Usage, options: { canUseAi: boolean; f
   return {
     ai,
     newQuestion: ai && !options.full,
-    searchBlocked: ai && isSearchUsedUp(usage) ? `今天的上網查用完了，${resetText(usage?.resetAt, now)}恢復` : '',
+    searchBlocked: ai && isSearchUsedUp(usage) ? `今天的上網查用完了，台灣時間${resetText(usage?.resetAt, now)} 恢復` : '',
   }
 }

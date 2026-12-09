@@ -60,6 +60,8 @@ export interface AssistantMessage {
   tools?: string[]
   // AI 覺得需要網路資料：這則下面出現「上網查」（D5）
   suggestSearch?: boolean
+  // 回答因為長度上限被截斷（只有 status complete 才可能是 true；舊訊息沒有這欄，當 false）：回答下方提示
+  truncated?: boolean
   createdAt?: string
 }
 

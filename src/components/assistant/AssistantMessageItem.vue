@@ -7,6 +7,7 @@
 //   不能問 AI 時（沒開通、暫停、次數用完）會問 AI 的動作藏起來，原因寫在輸入框那一區（M4）
 // - 失敗：原因照後端原文（403 沒開通、429 次數用完）；再試會成功的才附「再試一次」（S2）
 // - 停止：留著寫出的部分，可以重新產生；還沒寫出字就停止、從紀錄載回的出錯回答，也寫清楚並可以重新產生（S4、S5）
+// - 回答因長度上限被截斷（truncated）：下方提示可以重新產生或把問題拆小
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import AssistantIcon from './AssistantIcon.vue'
@@ -147,6 +148,10 @@ const PROSE =
       </ol>
     </section>
 
+    <!-- 回答因為長度上限被截斷（後端 truncated）：能重新產生時提示按它，不然只建議把問題拆小 -->
+    <p v-if="message.truncated && !message.pending && !stopped" class="text-caption text-ink-muted">
+      {{ canRegenerate ? '回答太長被截斷了，可以按「重新產生」，或把問題拆小再問。' : '回答太長被截斷了，可以把問題拆小再問。' }}
+    </p>
     <p v-if="stopped" class="text-caption text-ink-muted">{{ hasContent ? '已停止產生，上面是停止前寫出的部分。' : '已停止，還沒寫出內容。' }}</p>
     <p v-else-if="savedError" class="text-caption text-ink-muted">{{ hasContent ? '這則回答中途出錯，上面是出錯前寫出的部分。' : '這則回答出錯了，沒有內容。' }}</p>
 
