@@ -85,6 +85,10 @@
   --color-sink: var(--c-sink);
   /* 選中的分頁：黑夜是淡金底（和原本 bg-amber-200/10 一樣），白天是實心深金底配米白字 */
   --color-selected: var(--c-selected);
+  /* 浮在頁面上的面板（AI 小助手的視窗）：不透明、和頁面與卡片的底色明顯不同 */
+  --color-float: var(--c-float);
+  --color-float-bar: var(--c-float-bar);
+  --color-float-line: var(--c-float-line);
   --color-on-selected: var(--c-on-selected);
   /* 神秘紫（塔羅判斷依據的「削弱」）：hue 搭透明度當底與框，ink 是字 */
   --color-mystic-hue: var(--c-mystic-hue);
@@ -143,6 +147,10 @@
   --c-mystic-ink: #ede9fe;
   --c-cream: #f1e7cf;
   --c-selected: rgb(253 230 138 / 0.1);
+  /* 浮動面板：比卡片（surface #0f1526）亮一階、帶一點靛藍（和右下角按鈕同色系）；標題列、輸入區深一點；外框淡紫 */
+  --c-float: #1c2140;
+  --c-float-bar: #141831;
+  --c-float-line: #8b7fd1;
   --c-on-selected: #fef3c7;
   /* 水晶球：閒置的紫、打開（或滑過）時發的光、旁邊冒出的星星 */
   --c-orb: rgb(221 214 254 / 0.8);
@@ -214,6 +222,10 @@
   --c-mystic-ink: #4c3780;
   --c-cream: #44342a;
   --c-selected: #8a5a12;
+  /* 浮動面板：淡紫，和米色的頁面、卡片分得開；外框深紫 */
+  --c-float: #f7f3fd;
+  --c-float-bar: #ebe4f6;
+  --c-float-line: #6d4fa3;
   --c-on-selected: #fbf6ea;
   /* 白天選單圖示是太陽（CrystalBallIcon）：平常是沉一點的金，打開或滑過時亮成暖陽黃（橘紅使用者覺得醜） */
   --c-orb: #c98a1b;

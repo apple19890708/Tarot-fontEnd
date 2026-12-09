@@ -75,7 +75,8 @@ const PROSE =
   </div>
 
   <!-- 回答：靠左、整寬 -->
-  <article v-else class="min-w-0 space-y-2" :aria-busy="message.pending ? 'true' : 'false'">
+  <!-- 回答是淡底色的卡片，和使用者靠右的琥珀色泡泡一眼分得開 -->
+  <article v-else class="min-w-0 space-y-2 border border-line bg-tint/5 px-3 py-3" :aria-busy="message.pending ? 'true' : 'false'">
     <p v-if="sourceLabel" class="inline-block border border-info-hue/40 bg-info-hue/10 px-2 text-caption text-info">{{ sourceLabel }}</p>
 
     <!-- 產生中、還沒有字：進度或「思考中」 -->

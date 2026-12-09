@@ -26,6 +26,8 @@ const scroller = ref<HTMLElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null)
 
 const context = computed(() => (props.historyPage ? null : attachedContext.value))
+// 下方輸入區：小視窗用浮動面板的深色列，和對話區分開；歷史頁在頁面裡，維持一般的分隔線
+const BAR = computed(() => (props.historyPage ? 'border-t border-line' : 'border-t-2 border-float-line/40 bg-float-bar'))
 // 按 × 拿掉的那一份：原位置顯示「＋ 附上」可以加回來
 const dismissed = computed(() => (props.historyPage ? null : dismissedContext.value))
 // × 與「＋ 附上」在同一個位置輪流出現：按了之後焦點交給另一顆，用鍵盤的人可以馬上按回來
@@ -217,13 +219,13 @@ const CHIP = 'cursor-pointer border border-line bg-surface px-2.5 py-1 text-left
       </div>
 
       <!-- 沒有 AI 權限：提示，不給按了沒用的輸入框 -->
-      <div v-if="!canUseAi" class="space-y-1 border-t border-line bg-tint/5 px-4 py-3">
+      <div v-if="!canUseAi" class="space-y-1 px-4 py-3" :class="BAR">
         <p class="text-body font-medium text-ink">AI 小助手尚未開通</p>
         <p class="text-caption text-ink-muted">這項功能和 AI 解讀用同一個權限，需要管理者逐一開通，請聯絡管理者。</p>
       </div>
 
       <!-- 下方：提示、已附上、次數、輸入框 -->
-      <div v-else class="space-y-2 border-t border-line px-3 py-2 sm:px-4">
+      <div v-else class="space-y-2 px-3 py-2 sm:px-4" :class="BAR">
         <!-- 聊天室太長（2-5）：開新聊天室並接續；滿了就不能再送出 -->
         <div v-if="activeConversation?.nearLimit || activeConversation?.full" class="flex flex-wrap items-center gap-2 border border-warn/40 bg-tint/5 px-3 py-2">
           <p class="min-w-0 flex-1 text-caption text-ink-soft">

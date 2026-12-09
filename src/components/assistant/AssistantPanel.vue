@@ -116,14 +116,14 @@ const HEAD_BUTTON =
     <section
       v-show="assistantOpen"
       ref="panel"
-      class="fixed inset-0 z-[46] flex flex-col bg-surface text-ink sm:inset-auto sm:bottom-4 sm:right-4 sm:z-[42] sm:h-[min(720px,calc(100dvh-8rem))] sm:w-[min(480px,calc(100vw-2rem))] sm:border-2 sm:border-frame sm:shadow-[6px_6px_0_var(--c-shade)] md:bottom-8 md:right-8"
+      class="fixed inset-0 z-[46] flex flex-col bg-float text-ink sm:inset-auto sm:bottom-4 sm:right-4 sm:z-[42] sm:h-[min(720px,calc(100dvh-8rem))] sm:w-[min(480px,calc(100vw-2rem))] sm:border-2 sm:border-float-line sm:shadow-[6px_6px_0_var(--c-shade),0_16px_48px_var(--c-shade)] md:bottom-8 md:right-8"
       :role="modal ? 'dialog' : 'region'"
       :aria-modal="modal ? 'true' : undefined"
       aria-labelledby="assistant-panel-title"
       @keydown="onKeydown"
     >
       <!-- 標題列 -->
-      <header class="flex items-center gap-1.5 border-b border-line bg-raised px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pt-2">
+      <header class="flex items-center gap-1.5 border-b-2 border-float-line/40 bg-float-bar px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pt-2">
         <div class="relative min-w-0 flex-1">
           <button
             ref="menuButton"
