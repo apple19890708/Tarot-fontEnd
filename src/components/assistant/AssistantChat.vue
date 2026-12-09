@@ -10,7 +10,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AssistantMessageItem from './AssistantMessageItem.vue'
 import SkeletonBlock from '../SkeletonBlock.vue'
 import { canUseAi } from '../../lib/auth'
-import { attachedContext, dismissContext, screenContext } from '../../lib/assistant/state'
+import { attachedContext, dismissContext, dismissedContext, restoreContext, screenContext } from '../../lib/assistant/state'
 import { ASSISTANT_INPUT_LIMIT, useAssistant, type ChatMessage } from '../../lib/assistant/useAssistant'
 
 const props = defineProps<{
@@ -26,6 +26,16 @@ const scroller = ref<HTMLElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null)
 
 const context = computed(() => (props.historyPage ? null : attachedContext.value))
+// 按 × 拿掉的那一份：原位置顯示「＋ 附上」可以加回來
+const dismissed = computed(() => (props.historyPage ? null : dismissedContext.value))
+// × 與「＋ 附上」在同一個位置輪流出現：按了之後焦點交給另一顆，用鍵盤的人可以馬上按回來
+const dismissButton = ref<HTMLButtonElement | null>(null)
+const restoreButton = ref<HTMLButtonElement | null>(null)
+function toggleAttach(attach: boolean) {
+  if (attach) restoreContext()
+  else dismissContext()
+  void nextTick(() => (attach ? dismissButton : restoreButton).value?.focus())
+}
 const page = computed(() => (props.historyPage ? '' : (screenContext.value?.page ?? '')))
 const prompts = computed(() => (page.value ? (assistant.promptsByPage.value[page.value] ?? []) : []))
 watch(
@@ -64,6 +74,8 @@ function submit() {
   const content = draft.value
   draft.value = ''
   void assistant.send({ content, context: context.value })
+  // 拿掉只算「這一則」：送出後下一則恢復附上
+  restoreContext()
   void nextTick(() => {
     resizeInput()
     scrollToBottom(true)
@@ -91,11 +103,13 @@ function resizeInput() {
 function askQuick(prompt: { id: string; question: string }) {
   if (generating.value || !canUseAi.value || full.value) return
   void assistant.send({ content: prompt.question, quickId: prompt.id, context: context.value })
+  restoreContext()
   void nextTick(() => scrollToBottom(true))
 }
 
 function onAskAi(message: ChatMessage) {
   assistant.askAiInstead(message, context.value)
+  restoreContext()
   void nextTick(() => scrollToBottom(true))
 }
 
@@ -232,19 +246,32 @@ const CHIP = 'cursor-pointer border border-line bg-surface px-2.5 py-1 text-left
           <button v-for="prompt in prompts" :key="prompt.id" type="button" :class="CHIP" :disabled="generating || (outOfQuota && prompt.ai !== false)" @click="askQuick(prompt)">{{ prompt.question }}</button>
         </div>
 
-        <!-- 已附上的畫面：只送定位，可以拿掉（這一則不附） -->
+        <!-- 已附上的畫面：只送定位，可以拿掉（這一則不附）；拿掉後同一個位置可以再加回來 -->
         <div v-if="context" class="flex min-w-0 items-center gap-1">
           <span class="inline-flex min-w-0 items-center gap-1 border border-accent-hue/40 bg-accent-soft py-0.5 pl-2 pr-0.5 text-caption text-ink">
             <span class="truncate" :title="context.label">已附上：{{ context.label }}</span>
             <button
               type="button"
               class="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center text-ink-soft hover:bg-tint/10 hover:text-ink active:translate-y-[1px]"
+              ref="dismissButton"
               :aria-label="`這一則不附上「${context.label}」`"
-              @click="dismissContext"
+              @click="toggleAttach(false)"
             >
               ×
             </button>
           </span>
+        </div>
+        <div v-else-if="dismissed" class="flex min-w-0 items-center">
+          <button
+            type="button"
+            class="inline-flex min-w-0 cursor-pointer items-center gap-1 border border-dashed border-line px-2 py-1 text-caption text-ink-soft transition hover:bg-tint/10 hover:text-ink active:translate-y-[1px]"
+            ref="restoreButton"
+            :aria-label="`這一則附上「${dismissed.label}」`"
+            @click="toggleAttach(true)"
+          >
+            <span aria-hidden="true">＋</span>
+            <span class="truncate" :title="dismissed.label">附上：{{ dismissed.label }}</span>
+          </button>
         </div>
 
         <!-- 次數（2-1）：用完說明幾點恢復；月預算暫停照後端的說明 -->

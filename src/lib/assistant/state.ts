@@ -38,15 +38,24 @@ export const screenContext = computed<AssistantContext | null>(() => {
   return routeContext.value
 })
 
-// 使用者按 × 拿掉「已附上」：只拿掉眼前這一份，畫面換到別的地方（標籤不同）就恢復附上
+// 使用者按 × 拿掉「已附上」：只有「這一則」不附（計畫書 2-2）。
+// 拿掉後原位置改成「＋ 附上：…」可以加回來；送出一則訊息（restoreContext）或畫面換到別的地方（標籤不同）就恢復附上
 const dismissedLabel = ref<string | null>(null)
 export const attachedContext = computed(() => {
   const context = screenContext.value
   if (!context || context.label === dismissedLabel.value) return null
   return context
 })
+// 眼前這一份被拿掉了（畫面上顯示「＋ 附上」的那一份）
+export const dismissedContext = computed(() => {
+  const context = screenContext.value
+  return context && context.label === dismissedLabel.value ? context : null
+})
 export function dismissContext() {
   dismissedLabel.value = screenContext.value?.label ?? null
+}
+export function restoreContext() {
+  dismissedLabel.value = null
 }
 watch(
   () => screenContext.value?.label,
