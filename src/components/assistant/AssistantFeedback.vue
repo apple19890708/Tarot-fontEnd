@@ -17,7 +17,8 @@ const props = defineProps<{ message: ChatMessage }>()
 const assistant = useAssistant()
 const rating = computed(() => props.message.feedback ?? null)
 const reasonOptions = computed(() => reasonsFor(props.message))
-const SAVED_NOTE = '送出回饋時，這一則問答與當時的畫面內容會保存，用來改進小助手。'
+// 保存規則照後端（2026-12-10 審查後：最後一次送出後保存 180 天，刪聊天室、刪帳號一起刪）
+const SAVED_NOTE = '送出回饋時，這一則問答與當時的畫面內容會保存 180 天，用來改進小助手；再按同一個按鈕可以收回。'
 
 const saving = ref(false)
 const error = ref('')
