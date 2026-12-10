@@ -3,6 +3,8 @@ import { computed, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { fetchFinanceNews, fetchFinanceNewsAnalysis, streamFinanceNewsAnalysis } from '../../lib/api'
 import { canUseAi } from '../../lib/auth'
+import { newsContext } from '../../lib/assistant/context'
+import { useAssistantContext } from '../../lib/assistant/state'
 import { NEWS_TONES } from '../../lib/newsTone'
 import { useCooldown } from '../../lib/useCooldown'
 import RefreshButton from '../RefreshButton.vue'
@@ -135,6 +137,19 @@ function toggleRelated(id: string) {
   expanded.value = next
 }
 const themeLabel = (key: string | null) => view.value?.themes.find((t) => t.key === key)?.label ?? key ?? ''
+
+// AI 小助手的畫面脈絡：附上目前的篩選，後端照同一份新聞快取先根據頁面回答（2026-12-10 使用者要求）
+useAssistantContext(() =>
+  newsContext({
+    page: 'market',
+    loaded: Boolean(view.value),
+    region: region.value,
+    theme: theme.value,
+    themeLabel: view.value?.themes.find((t) => t.key === theme.value)?.label ?? null,
+    watchedOnly: onlyWatched.value,
+    opened: opened.value ? { id: opened.value.id, title: opened.value.title } : null,
+  }),
+)
 
 function toggleTheme(key: string) {
   theme.value = theme.value === key ? null : key

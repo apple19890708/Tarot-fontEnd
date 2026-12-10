@@ -11,6 +11,9 @@ export interface AssistantContextRefs {
   stock?: { code: string }
   // 還沒保存的托特、雷諾曼結果：同該牌組 /readings/manual 的 body（托特另帶 at）；偉特塔羅第一版不支援
   draw?: { kind: 'thoth' | 'lenormand'; [key: string]: unknown }
+  // 財經新聞分頁的篩選（2026-12-10）：後端用同一份新聞資料依篩選取新聞（總數、各主題則數、最新 15 則），前端不送列表；
+  // 沒有金融股市權限的帳號後端不附。openedId：正在看「新聞重點」彈窗的那一則（24 位 hex），沒開彈窗是 null
+  news?: { region: 'all' | 'tw' | 'intl'; theme: string | null; watchedOnly: boolean; openedId: string | null }
 }
 
 export interface AssistantContext {
@@ -62,7 +65,32 @@ export interface AssistantMessage {
   suggestSearch?: boolean
   // 回答因為長度上限被截斷（只有 status complete 才可能是 true；舊訊息沒有這欄，當 false）：回答下方提示
   truncated?: boolean
+  // AI 判斷畫面和網站資料答不了，自己上網查的（2026-12-10）；舊訊息沒有這欄，當 false
+  autoSearched?: boolean
+  // 使用者對這則回答的評分（2026-12-10）；只有評分，原因在 PUT 的回傳。沒給過是 null 或沒有這欄
+  feedback?: AssistantFeedbackRating | null
   createdAt?: string
+}
+
+// ---- 回答的回饋（2026-12-10 使用者：「要有針對回復做出回饋，方便你後續校正」）----
+export type AssistantFeedbackRating = 'up' | 'down'
+// 沒幫助的原因（後端白名單；只有 down 能帶，最多 5 個）
+export type AssistantFeedbackReason = 'ignoredPage' | 'offTopic' | 'wrong' | 'outdated' | 'unwantedSearch' | 'tooLong' | 'other'
+// PUT /api/assistant/messages/:id/feedback 的 body：同一則重送會覆蓋；up 帶 reasons 會 400
+export interface AssistantFeedbackInput {
+  rating: AssistantFeedbackRating
+  reasons?: AssistantFeedbackReason[]
+  // 最多 500 字
+  comment?: string
+}
+export interface AssistantFeedback {
+  rating: AssistantFeedbackRating
+  reasons?: AssistantFeedbackReason[]
+  comment?: string | null
+  updatedAt?: string
+}
+export interface AssistantFeedbackResponse {
+  feedback: AssistantFeedback
 }
 
 export interface AssistantConversationsResponse {

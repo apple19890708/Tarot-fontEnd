@@ -131,3 +131,43 @@ export function pickRegionInView<K>(regions: ViewRegion<K>[], view: ViewRect): K
   }
   return best
 }
+
+// ---- 財經新聞（2026-12-10 使用者：AI 要先看目前頁面）----
+
+const NEWS_REGION_LABELS = { all: '國內外', tw: '國內', intl: '國外' } as const
+type NewsRegion = keyof typeof NEWS_REGION_LABELS
+
+/**
+ * 財經新聞分頁的畫面脈絡：只送篩選條件（區域、主題、只看我追蹤的），新聞由後端用同一份快取自己查，不送列表。
+ * - 新聞還沒載到（或載入失敗）→ null，改用路由的標題（後端也就不會說「頁面上的新聞」）
+ * - label：`財經新聞（國內・半導體・只看我追蹤的）`；主題 key 找不到名稱時不寫主題
+ * - 正在看某一則的「新聞重點」彈窗：另外帶 openedId（後端會附上那一則），label 改成 `財經新聞「標題」`；id 不是 24 位 hex 就不帶
+ */
+export function newsContext(options: {
+  page: string
+  loaded: boolean
+  region: NewsRegion
+  theme: string | null
+  themeLabel?: string | null
+  watchedOnly: boolean
+  opened?: { id: string; title: string } | null
+}): AssistantContext | null {
+  const { page, loaded, region, theme, watchedOnly, opened } = options
+  if (!loaded) return null
+  const parts: string[] = [NEWS_REGION_LABELS[region] ?? NEWS_REGION_LABELS.all]
+  const themeName = theme ? squashSpaces(options.themeLabel) : ''
+  if (themeName) parts.push(themeName)
+  if (watchedOnly) parts.push('只看我追蹤的')
+  // 四個欄位都送（後端的格式）：沒選主題、沒開彈窗是 null
+  const news: NonNullable<AssistantContextRefs['news']> = {
+    region: NEWS_REGION_LABELS[region] ? region : 'all',
+    theme: theme || null,
+    watchedOnly,
+    openedId: null,
+  }
+  if (opened && isRecordId(opened.id)) {
+    news.openedId = opened.id
+    return { page, label: quotedLabel('財經新聞', squashSpaces(opened.title) || '這則新聞'), refs: { news } }
+  }
+  return { page, label: clipUtf16(`財經新聞（${parts.join('・')}）`, CONTEXT_LABEL_MAX), refs: { news } }
+}

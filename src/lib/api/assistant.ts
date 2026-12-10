@@ -3,6 +3,8 @@ import type {
   AssistantConversation,
   AssistantConversationResponse,
   AssistantConversationsResponse,
+  AssistantFeedbackInput,
+  AssistantFeedbackResponse,
   AssistantMessagesResponse,
   AssistantSendPayload,
   AssistantStreamEvent,
@@ -45,6 +47,19 @@ export function updateAssistantConversation(id: string, changes: Partial<Pick<As
 
 export function deleteAssistantConversation(id: string) {
   return request<{ deleted: boolean }>(`${BASE}/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+// 對一則 AI 回答給回饋（有幫助／沒幫助＋原因）：同一則重送會覆蓋。要登入，不需要 AI 權限、不扣次數
+export function saveAssistantFeedback(messageId: string, feedback: AssistantFeedbackInput) {
+  return request<AssistantFeedbackResponse>(`${BASE}/messages/${encodeURIComponent(messageId)}/feedback`, {
+    method: 'PUT',
+    body: JSON.stringify(feedback),
+  })
+}
+
+// 收回回饋（沒有回饋時也是 200）
+export function deleteAssistantFeedback(messageId: string) {
+  return request<{ deleted: boolean }>(`${BASE}/messages/${encodeURIComponent(messageId)}/feedback`, { method: 'DELETE' })
 }
 
 export function fetchAssistantUsage() {

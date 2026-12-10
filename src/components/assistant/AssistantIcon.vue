@@ -19,6 +19,8 @@ export type AssistantIconName =
   | 'arrow-up'
   | 'stop'
   | 'arrow-left'
+  | 'thumb-up'
+  | 'thumb-down'
 
 type Shape = { tag: 'path' | 'circle' | 'rect'; attrs: Record<string, string | number> }
 
@@ -39,6 +41,8 @@ const SHAPES: Record<AssistantIconName, Shape[]> = {
   'arrow-up': [p('M12 19V5'), p('m5 12 7-7 7 7')],
   stop: [{ tag: 'rect', attrs: { x: 7, y: 7, width: 10, height: 10, rx: 1.5, fill: 'currentColor', stroke: 'none' } }],
   'arrow-left': [p('M19 12H5'), p('m12 19-7-7 7-7')],
+  'thumb-up': [p('M7 10v11'), p('M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 8a2 2 0 0 1-1.9 1.4H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9Z')],
+  'thumb-down': [p('M17 14V3'), p('M9 18.1 10 14H4.2a2 2 0 0 1-1.9-2.6l2.3-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.8a2 2 0 0 0-1.8 1.1L12 22a3.1 3.1 0 0 1-3-3.9Z')],
 }
 
 const props = defineProps<{ name: AssistantIconName }>()

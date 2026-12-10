@@ -13,14 +13,16 @@ import {
   fetchAssistantConversation,
   fetchAssistantConversations,
   fetchAssistantMessages,
+  deleteAssistantFeedback,
   fetchAssistantUsage,
+  saveAssistantFeedback,
   streamAssistantMessage,
   updateAssistantConversation,
 } from '../api'
 import { currentUser } from '../auth'
 import { activeStorageKey, attachStreaming, canRetry, isLocalId, planRetry, restoreAfterReplace, type StreamingEntry } from './messages'
 import { assistantBusy, assistantOpen, assistantPageViewing, assistantUnread } from './state'
-import type { AssistantContext, AssistantConversation, AssistantMessage, AssistantUsage } from '../../types'
+import type { AssistantContext, AssistantConversation, AssistantFeedback, AssistantFeedbackInput, AssistantMessage, AssistantUsage } from '../../types'
 
 // 單則輸入上限（2-5；後端也會驗證）
 export const ASSISTANT_INPUT_LIMIT = 1000
@@ -502,6 +504,19 @@ async function togglePin(id: string) {
   upsertConversation(result.conversation)
 }
 
+// 回答的回饋（2026-12-10）：feedback 是 null＝收回。後端存好才更新畫面上那一則的評分；失敗丟錯誤給元件顯示原因。
+// 回傳後端存下的整份回饋（含原因），收回時回傳 null。
+// 送出途中換了聊天室或換了人：messages 裡找不到那一則就不動畫面（後端已經存好，下次載入會帶回來）
+async function saveFeedback(messageId: string, feedback: AssistantFeedbackInput | null): Promise<AssistantFeedback | null> {
+  const startedEpoch = epoch
+  const saved = feedback ? (await saveAssistantFeedback(messageId, feedback)).feedback : (await deleteAssistantFeedback(messageId), null)
+  if (startedEpoch === epoch) {
+    const target = messages.value.find((item) => item.id === messageId)
+    if (target) target.feedback = saved?.rating ?? null
+  }
+  return saved
+}
+
 // 刪掉正在產生的聊天室（S10）：刪掉之後停止串流（後端也不會再寫入，介面 C），晚到的回應不會把它加回列表
 async function removeConversation(id: string) {
   await deleteAssistantConversation(id)
@@ -603,5 +618,7 @@ export function useAssistant() {
     togglePin,
     removeConversation,
     ensureLoaded,
+    // 回饋
+    saveFeedback,
   }
 }

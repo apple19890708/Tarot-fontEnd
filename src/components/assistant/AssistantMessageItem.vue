@@ -3,15 +3,19 @@
 // - 使用者那一則：問題原文＋當時附上的畫面（contextLabel，寫成「附上：…」）
 // - 回答：renderAiMarkdown 顯示後端的文字；產生中顯示進度（「查牌義中」），每 100ms 才重新排版一次（S16）；
 //   來源列表（網路資料附查詢時間）；回答裡的連結開新分頁，不會離開網站、中斷正在產生的回答
-// - 動作等回答真的出來才顯示（ui-check 1）：複製、重新產生（最後一則）、上網查（AI 提議時，D5）、網站說明「還想問 → 問 AI」。
+// - 動作等回答真的出來才顯示（ui-check 1）：複製、重新產生（最後一則）、上網查（最後一則、還沒查過）、網站說明「還想問 → 問 AI」、回饋（有幫助／沒幫助）。
+// - 來源：上網查到的寫查詢時間，AI 自己決定上網查的（autoSearched）另外註明；頁面上的新聞（沒有查詢時間）只寫「來源」
 //   不能問 AI 時（沒開通、暫停、次數用完）會問 AI 的動作藏起來，原因寫在輸入框那一區（M4）
 // - 失敗：原因照後端原文（403 沒開通、429 次數用完）；再試會成功的才附「再試一次」（S2）
 // - 停止：留著寫出的部分，可以重新產生；還沒寫出字就停止、從紀錄載回的出錯回答，也寫清楚並可以重新產生（S4、S5）
 // - 回答因長度上限被截斷（truncated）：下方提示可以重新產生或把問題拆小
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
+import AssistantFeedback from './AssistantFeedback.vue'
 import AssistantIcon from './AssistantIcon.vue'
+import { ACTION_BUTTON as ACTION } from './actionClass'
 import { AI_TABLE_CLASS, renderAiMarkdown } from '../../lib/aiMarkdown'
+import { canGiveFeedback } from '../../lib/assistant/feedback'
 import type { actionAvailability } from '../../lib/assistant/usage'
 import type { ChatMessage } from '../../lib/assistant/useAssistant'
 
@@ -64,6 +68,18 @@ const savedError = computed(() => props.message.status === 'error' && !props.mes
 const showActions = computed(() => !props.message.pending && (hasContent.value || stopped.value || savedError.value))
 // 重新產生：最後一則、不是網站說明、可以問 AI；已經有「再試一次」時不重複
 const canRegenerate = computed(() => props.last && props.message.source !== 'site' && props.availability.ai && !props.message.retry)
+// 上網查（手動）：最後一則、這則還沒上網查過、不是網站說明、可以問 AI。
+// 2026-12-10 起 AI 判斷需要時會自己上網查（autoSearched），幾乎不再提議（suggestSearch），
+// 所以不再只在提議時出現：使用者對只根據頁面的回答不滿意時，還是可以自己要它上網查
+const canSearch = computed(
+  () => props.last && !props.message.searchedAt && props.message.source !== 'site' && props.availability.ai && !props.message.retry,
+)
+// 來源的標題：上網查到的寫查詢時間（自動查的另外註明）；沒有查詢時間＝頁面上的新聞，只寫「來源」
+const citationsTitle = computed(() => {
+  if (!props.message.searchedAt) return '來源'
+  const time = formatTime(props.message.searchedAt)
+  return props.message.autoSearched ? `來源（畫面上的資料不夠，自動上網查，查詢時間 ${time}）` : `來源（網路資料，查詢時間 ${time}）`
+})
 const sourceLabel = computed(() => {
   if (props.message.source === 'site') return '網站說明（不扣次數）'
   if (props.message.source === 'cache') return '別人問過的公開內容（不扣次數）'
@@ -103,9 +119,6 @@ onBeforeUnmount(() => {
   clearTimeout(renderTimer)
 })
 
-// 回答下方的動作：小的灰色幽靈按鈕（圖示＋短字，沒有框，滑過才有淡灰底）
-const ACTION =
-  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-caption text-ink-muted transition hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-hue disabled:cursor-not-allowed disabled:opacity-40'
 // 回答的排版（2026-12-09 使用者：「這排版跟文字大小讓我閱讀的很痛苦」）：
 // - 無襯線、text-chat（比內文小一階、行高 1.75），窄欄裡一行約 28 字
 // - 粗體只加粗、不換顏色（整段金色粗體會一直打斷視線）
@@ -138,9 +151,7 @@ const PROSE =
 
     <!-- 來源（網路資料一定要附；用後端回傳的引用，不是 AI 自己寫的網址） -->
     <section v-if="message.citations?.length" class="space-y-1 rounded-xl bg-raised px-3 py-2" aria-label="來源">
-      <p class="text-caption text-ink-soft">
-        來源{{ message.searchedAt ? `（網路資料，查詢時間 ${formatTime(message.searchedAt)}）` : '' }}
-      </p>
+      <p class="text-caption text-ink-soft">{{ citationsTitle }}</p>
       <ol class="list-decimal space-y-0.5 pl-5 text-caption">
         <li v-for="(item, index) in message.citations" :key="index" class="break-all">
           <a :href="item.url" target="_blank" rel="noopener noreferrer nofollow" class="text-accent underline hover:text-ink">{{ item.title || item.url }}</a>
@@ -172,7 +183,7 @@ const PROSE =
       <button v-if="canRegenerate" type="button" :class="ACTION" :disabled="busy" @click="emit('regenerate')">
         <AssistantIcon name="refresh" class="h-4 w-4" />重新產生
       </button>
-      <template v-if="last && message.suggestSearch && availability.ai && !message.retry">
+      <template v-if="canSearch">
         <button type="button" :class="ACTION" :disabled="busy || Boolean(availability.searchBlocked)" @click="emit('search')">
           <AssistantIcon name="search" class="h-4 w-4" />上網查
         </button>
@@ -181,6 +192,8 @@ const PROSE =
       <button v-if="message.source === 'site' && availability.newQuestion" type="button" :class="ACTION" :disabled="busy" @click="emit('ask-ai')">
         還想問 → 問 AI
       </button>
+      <!-- 回饋（2026-12-10）：後端存下來的回答才有 -->
+      <AssistantFeedback v-if="canGiveFeedback(message)" :message="message" />
     </div>
   </article>
 </template>

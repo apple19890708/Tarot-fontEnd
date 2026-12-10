@@ -2,7 +2,7 @@
 // 學習手冊的 label 與正在看的案例（M6、S13）
 import { describe, expect, it } from 'vitest'
 
-import { CONTEXT_LABEL_MAX, guideContext, isRecordId, pickRegionInView, recordContext, recordContextLabel, visibleArea } from './context'
+import { CONTEXT_LABEL_MAX, guideContext, isRecordId, newsContext, pickRegionInView, recordContext, recordContextLabel, visibleArea } from './context'
 
 const ID = '0123456789abcdef01234567'
 const OTHER_ID = 'fedcba9876543210fedcba98'
@@ -175,5 +175,53 @@ describe('pickRegionInView（畫面上正在看的是哪一個案例，M6）', (
       { key: 'b', rects: [column(448, 800)] },
     ]
     expect(pickRegionInView(regions, phone)).toBe('a')
+  })
+})
+
+describe('newsContext（財經新聞的畫面脈絡）', () => {
+  const base = { page: 'market', loaded: true, region: 'all' as const, theme: null, watchedOnly: false }
+
+  it('新聞還沒載到時不附（改用路由標題）', () => {
+    expect(newsContext({ ...base, loaded: false })).toBeNull()
+  })
+
+  it('只送篩選條件，不送新聞列表', () => {
+    expect(newsContext(base)).toEqual({ page: 'market', label: '財經新聞（國內外）', refs: { news: { region: 'all', theme: null, watchedOnly: false, openedId: null } } })
+  })
+
+  it('區域、主題、只看我追蹤的都寫進 label 與 refs', () => {
+    expect(newsContext({ ...base, region: 'tw', theme: 'semi', themeLabel: '半導體', watchedOnly: true })).toEqual({
+      page: 'market',
+      label: '財經新聞（國內・半導體・只看我追蹤的）',
+      refs: { news: { region: 'tw', theme: 'semi', watchedOnly: true, openedId: null } },
+    })
+  })
+
+  it('主題找不到名稱時 label 不寫主題，refs 照樣帶 key', () => {
+    const context = newsContext({ ...base, region: 'intl', theme: 'unknown', themeLabel: '' })
+    expect(context?.label).toBe('財經新聞（國外）')
+    expect(context?.refs?.news).toEqual({ region: 'intl', theme: 'unknown', watchedOnly: false, openedId: null })
+  })
+
+  it('正在看某一則：帶 openedId，label 寫那則的標題', () => {
+    expect(newsContext({ ...base, region: 'tw', opened: { id: ID, title: '台積電  法說會\n上修全年' } })).toEqual({
+      page: 'market',
+      label: '財經新聞「台積電 法說會 上修全年」',
+      refs: { news: { region: 'tw', theme: null, watchedOnly: false, openedId: ID } },
+    })
+  })
+
+  it('打開的那則 id 格式不對：不帶 openedId，照篩選寫', () => {
+    expect(newsContext({ ...base, opened: { id: 'https://example.com/a', title: '標題' } })).toEqual({
+      page: 'market',
+      label: '財經新聞（國內外）',
+      refs: { news: { region: 'all', theme: null, watchedOnly: false, openedId: null } },
+    })
+  })
+
+  it('label 不超過 60 字', () => {
+    expect(newsContext({ ...base, opened: { id: ID, title: '長'.repeat(100) } })!.label.length).toBeLessThanOrEqual(CONTEXT_LABEL_MAX)
+    const context = newsContext({ ...base, theme: 'x', themeLabel: '很長'.repeat(40) })
+    expect(context!.label.length).toBeLessThanOrEqual(CONTEXT_LABEL_MAX)
   })
 })
