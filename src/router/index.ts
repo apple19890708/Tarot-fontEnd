@@ -27,6 +27,8 @@ const AssistantView = () => import('../pages/AssistantView.vue')
 
 // meta.auth：要登入；meta.role：要指定角色；meta.guest：已登入就不該再看到（登入／註冊頁）
 // meta.wide：資料多的頁面，桌機的內容區放寬到 1600px（一般頁面 1280px）
+// meta.bleed：紀錄類與股市追蹤的頁面滿版——主內容不限寬、不留邊；頁面照常整頁捲動，左邊的清單黏在畫面上（RecordListShell）
+// meta.fill：像聊天軟體那樣滿版——主內容貼齊頂欄以下的整個畫面、頁面本身不捲動，捲動交給頁面裡的區塊（AI 小助手歷史頁）
 // meta.hidden：不列在導覽列（重設密碼頁：從信裡的連結進來，已登入的人也要能打開，所以不能用 guest）
 // meta.stock：要有金融股市權限（admin 或被開通的會員），例如股市追蹤
 // meta.lenormand：要有雷諾曼權限（admin 或被開通的會員，v27）；沒權限的人選單看不到、網址直接打也回首頁
@@ -42,7 +44,7 @@ const routes = [
     path: '/history',
     name: 'history',
     component: HistoryView,
-    meta: { auth: true, title: '塔羅紀錄', scene: 'interior', menuGroup: 'tarot', menuOrder: 1, recordTabs: ['tarot'] },
+    meta: { auth: true, title: '塔羅紀錄', scene: 'interior', bleed: true, menuGroup: 'tarot', menuOrder: 1, recordTabs: ['tarot'] },
     beforeEnter: (to: RouteLocationNormalized) => (to.query.tab === 'stock' || to.query.tab === 'news' ? { name: 'market-records', query: to.query } : true),
   },
   // 每日一牌＋月曆（v26 計畫 1）。計畫 3 做好後改從會員選單進入
@@ -56,27 +58,27 @@ const routes = [
     component: JournalView,
     meta: { auth: true, stock: true, hidden: true, title: '股票日記', scene: 'interior', wide: true },
   },
-  { path: '/market', name: 'market', component: MarketTrackView, meta: { auth: true, stock: true, title: '股市追蹤', scene: 'interior', wide: true, menuGroup: 'stock', menuOrder: 1 } },
+  { path: '/market', name: 'market', component: MarketTrackView, meta: { auth: true, stock: true, title: '股市追蹤', scene: 'interior', bleed: true, menuGroup: 'stock', menuOrder: 1 } },
   // 雷諾曼占卜（v27 3-9）：第二套牌「靜謐花園雷諾曼」。入口在頂欄的「占卜」選單（DivinationMenu，2026-11-25 使用者要求），
   // 不列在會員選單（hidden）；會員選單的「雷諾曼」一組之後只放雷諾曼紀錄（階段 6）。權限照樣由 meta.lenormand 擋。
   // 背景和塔羅首頁一樣（2026-11-25 使用者要求；原本是 interior 酒吧室內）
   { path: '/lenormand', name: 'lenormand', component: LenormandView, meta: { auth: true, lenormand: true, hidden: true, title: '雷諾曼占卜', ...DIVINATION_SCENE } },
   // 雷諾曼紀錄（v27 階段 6）：和塔羅紀錄、股市分析紀錄同一頁（HistoryView），分頁由 recordTabs 決定。
   // 放在會員選單的「雷諾曼」一組（D8：這一組只放紀錄），沒權限的人看不到
-  { path: '/lenormand/records', name: 'lenormand-records', component: HistoryView, meta: { auth: true, lenormand: true, title: '雷諾曼紀錄', scene: 'interior', menuGroup: 'lenormand', menuOrder: 1, recordTabs: ['lenormand'] } },
+  { path: '/lenormand/records', name: 'lenormand-records', component: HistoryView, meta: { auth: true, lenormand: true, title: '雷諾曼紀錄', scene: 'interior', bleed: true, menuGroup: 'lenormand', menuOrder: 1, recordTabs: ['lenormand'] } },
   // 托特塔羅（v30 3-1、D1、D2）：第三套牌。開放給所有登入會員，不另設開通權限，所以只有 meta.auth。
   // 入口在頂欄的「占卜」選單（登入後一律是選單），不列在會員選單（hidden）
   { path: '/thoth', name: 'thoth', component: ThothView, meta: { auth: true, hidden: true, title: '托特塔羅', ...DIVINATION_SCENE } },
   // 托特紀錄（v30 3-1）：和其他紀錄同一頁（HistoryView），放在會員選單的「托特」一組。清單與詳情在階段 7 接上
-  { path: '/thoth/records', name: 'thoth-records', component: HistoryView, meta: { auth: true, title: '托特紀錄', scene: 'interior', menuGroup: 'thoth', menuOrder: 1, recordTabs: ['thoth'] } },
+  { path: '/thoth/records', name: 'thoth-records', component: HistoryView, meta: { auth: true, title: '托特紀錄', scene: 'interior', bleed: true, menuGroup: 'thoth', menuOrder: 1, recordTabs: ['thoth'] } },
   // 托特學習手冊（v31 D1、D3）：公開頁，一章一頁。第 0 章在 /thoth/guide（列在選單：登入後在會員選單的「托特」一組、訪客在桌機頂欄），
   // 其他章是 /thoth/guide/<章>（hidden，從手冊內的目錄進）。SEO 文案在 seo.json
   { path: '/thoth/guide', name: 'thoth-guide', component: ThothGuideView, meta: { title: '托特學習手冊', scene: 'interior', wide: true, menuGroup: 'thoth', menuOrder: 2 } },
   { path: '/thoth/guide/:chapter', name: 'thoth-guide-chapter', component: ThothGuideView, meta: { hidden: true, title: '托特學習手冊', scene: 'interior', wide: true } },
   // 股市分析紀錄：原本「我的紀錄」的股票分析與財經新聞分析（2026-11-20 拆出來），排在股市追蹤後面
-  { path: '/market/records', name: 'market-records', component: HistoryView, meta: { auth: true, stock: true, title: '股市分析紀錄', scene: 'interior', menuGroup: 'stock', menuOrder: 2, recordTabs: ['stock', 'news'] } },
+  { path: '/market/records', name: 'market-records', component: HistoryView, meta: { auth: true, stock: true, title: '股市分析紀錄', scene: 'interior', bleed: true, menuGroup: 'stock', menuOrder: 2, recordTabs: ['stock', 'news'] } },
   // AI 小助手的歷史紀錄（v32 2-8）：讀歷史只要登入（被收回 AI 權限的人仍然看得到、刪得掉自己的紀錄），繼續問的放行在後端
-  { path: '/assistant', name: 'assistant', component: AssistantView, meta: { auth: true, title: 'AI 小助手', scene: 'interior', wide: true, menuOrder: 1 } },
+  { path: '/assistant', name: 'assistant', component: AssistantView, meta: { auth: true, title: 'AI 小助手', scene: 'interior', fill: true, menuOrder: 1 } },
   { path: '/login', name: 'login', component: LoginView, meta: { guest: true, title: '登入', scene: 'door', sceneDim: 0.1 } },
   { path: '/register', name: 'register', component: RegisterView, meta: { guest: true, title: '註冊', scene: 'door', sceneDim: 0.1 } },
   { path: '/forgot-password', name: 'forgot-password', component: ForgotPasswordView, meta: { guest: true, noindex: true, title: '忘記密碼', scene: 'door', sceneDim: 0.1 } },

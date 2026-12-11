@@ -260,7 +260,7 @@ onMounted(() => {
     </RecordListShell>
 
     <!-- 右欄：和塔羅、雷諾曼紀錄一樣的和紙菜單 -->
-    <section class="w-full min-w-0 flex-1 border-4 border-frame bg-[#f1e7cf] [background-image:var(--pixel-washi)] [background-size:192px_192px] [image-rendering:pixelated] p-3 shadow-[6px_6px_0_var(--c-shade)] sm:p-5">
+    <section class="w-full min-w-0 flex-1 self-stretch bg-[#f1e7cf] [background-image:var(--pixel-washi)] [background-size:192px_192px] [image-rendering:pixelated] p-3 sm:p-5">
       <div class="space-y-4 border-2 border-frame bg-surface p-3 [image-rendering:auto] sm:p-5">
         <!-- 手機：清單是滿版抽屜，從這裡打開 -->
         <button

@@ -376,8 +376,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto flex w-full min-w-0 flex-col gap-6 py-4">
-    <header class="rounded-[2rem] border border-tint/10 bg-surface p-6">
+  <!-- 滿版（路由 meta.bleed）：頁首是一條貼齊左右的橫幅，底下左邊清單、右邊內容，中間不留空 -->
+  <div class="flex w-full min-w-0 flex-col">
+    <header class="border-b-2 border-frame bg-surface px-5 py-5 sm:px-6">
       <p class="text-caption uppercase tracking-[0.35em] text-accent">{{ HEADINGS[tab].eyebrow }}</p>
       <h1 class="mt-2 text-display font-semibold text-ink">{{ HEADINGS[tab].title }}</h1>
       <p v-if="tab === 'news'" class="mt-1 text-body text-ink-muted">
@@ -476,7 +477,7 @@ onMounted(async () => {
         裡面墊一塊深黑藍的內頁，內容和首頁結果頁共用元件，維持原本的深底淺字
         （之前用反轉濾鏡把內容變成淺底深字，使用者偏好內頁維持深色，已拿掉）
       -->
-      <section class="min-w-0 flex-1 border-4 border-frame bg-[#f1e7cf] [background-image:var(--pixel-washi)] [background-size:192px_192px] [image-rendering:pixelated] p-3 shadow-[6px_6px_0_var(--c-shade)] sm:p-5">
+      <section class="min-w-0 flex-1 self-stretch bg-[#f1e7cf] [background-image:var(--pixel-washi)] [background-size:192px_192px] [image-rendering:pixelated] p-3 sm:p-5">
         <div class="space-y-4 border-2 border-frame bg-surface p-3 [image-rendering:auto] sm:p-5">
         <button
           v-if="isListLoaded && !isEmpty"

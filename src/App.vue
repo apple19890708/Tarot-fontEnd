@@ -216,7 +216,10 @@ router.isReady().then(() => {
 <template>
 	<!-- 兩列格線：top bar 依內容高度，主內容撐滿剩下的畫面，頁面可以用 min-h-full 做滿版 -->
 	<!-- 全站都有像素世界（PixelWorld）墊在後面，外層不上底色才看得到 -->
-	<div class="grid min-h-screen grid-rows-[auto_1fr] text-ink">
+	<!-- meta.fill 的頁面：外層固定一個畫面高，主內容不留邊、不限寬，頁面自己不捲動。
+	     relative＋overflow-clip：捲動區裡的 sr-only（absolute）會以整頁為定位基準、撐出文件高度，讓整頁又能捲。
+	     用 clip 不用 hidden：hidden 的框還是能被 focus／scrollIntoView 捲動，整個畫面會被往上推、頂欄跑掉 -->
+	<div class="grid grid-rows-[auto_1fr] text-ink" :class="route.meta?.fill ? 'relative h-dvh overflow-clip' : 'min-h-screen'">
 		<PixelWorld :scene="scene" :dim="sceneDim" />
 		<!-- 頁首半透明、貼著夜景：白天也用黑夜的顏色（on-scene）。白天的米白 85% 疊在深藍夜景上會混成灰米色（2026-11-08 使用者回報） -->
 		<header class="on-scene relative border-b-2 border-frame bg-surface/85">
@@ -264,8 +267,11 @@ router.isReady().then(() => {
 
 		<!-- 過場中先隱形（版面照占位，淡入時不會跳動），播完再用 0.3 秒淡入 -->
 		<main
-			class="mx-auto w-full min-w-0 px-4 py-3 transition-opacity duration-300 ease-out motion-reduce:transition-none sm:p-5"
-			:class="[contentHidden ? 'invisible opacity-0' : 'opacity-100', route.meta?.wide ? 'max-w-[1600px]' : 'max-w-7xl']"
+			class="w-full min-w-0 transition-opacity duration-300 ease-out motion-reduce:transition-none"
+			:class="[
+				contentHidden ? 'invisible opacity-0' : 'opacity-100',
+				route.meta?.fill ? 'min-h-0' : route.meta?.bleed ? '' : ['mx-auto px-4 py-3 sm:p-5', route.meta?.wide ? 'max-w-[1600px]' : 'max-w-7xl'],
+			]"
 		>
 			<router-view />
 		</main>

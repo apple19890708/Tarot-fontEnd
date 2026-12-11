@@ -9,6 +9,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import AssistantChat from '../components/assistant/AssistantChat.vue'
 import AssistantIcon from '../components/assistant/AssistantIcon.vue'
+import ConversationActionsMenu from '../components/assistant/ConversationActionsMenu.vue'
 import SkeletonBlock from '../components/SkeletonBlock.vue'
 import { canUseAi } from '../lib/auth'
 import { assistantPageViewing } from '../lib/assistant/state'
@@ -55,6 +56,35 @@ onMounted(() => {
 onBeforeUnmount(() => {
   assistantPageViewing.value = null
 })
+
+// ---- 桌機的列表可以收合成窄欄（記在 localStorage）；手機本來就是列表、內容兩層，不收合 ----
+const COLLAPSE_KEY = 'assistant_list_collapsed'
+const desktopQuery = typeof window !== 'undefined' ? window.matchMedia('(min-width: 48rem)') : null
+const isDesktop = ref(desktopQuery?.matches ?? true)
+const isCollapsed = ref(readCollapsed())
+const showRail = computed(() => isDesktop.value && isCollapsed.value)
+
+// 無痕視窗或封鎖儲存時 localStorage 會丟例外，當成沒有偏好（展開）
+function readCollapsed() {
+  try {
+    return localStorage.getItem(COLLAPSE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+function toggleCollapsed() {
+  isCollapsed.value = !isCollapsed.value
+  try {
+    localStorage.setItem(COLLAPSE_KEY, isCollapsed.value ? '1' : '0')
+  } catch {
+    // 存不了只是下次不記得
+  }
+}
+function onDesktopChange(event: MediaQueryListEvent) {
+  isDesktop.value = event.matches
+}
+onMounted(() => desktopQuery?.addEventListener('change', onDesktopChange))
+onBeforeUnmount(() => desktopQuery?.removeEventListener('change', onDesktopChange))
 
 // ---- 搜尋（標題；只搜已經載入的，還有更多時提示） ----
 const keyword = ref('')
@@ -150,8 +180,6 @@ async function remove(id: string, title: string) {
   }
 }
 
-const ICON_BUTTON =
-  'flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center border border-transparent text-ink-soft transition hover:border-line hover:bg-tint/10 hover:text-ink active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60'
 // 讀屏用的名稱：標題是空的時不要念成「釘選「」」
 const nameOf = (title?: string) => title || '未命名的聊天室'
 
@@ -160,20 +188,53 @@ const TEXT_BUTTON =
 </script>
 
 <template>
-  <section class="mx-auto flex w-full max-w-6xl flex-col gap-3">
-    <header class="on-scene flex flex-wrap items-end justify-between gap-2">
-      <div>
-        <h1 class="text-display font-semibold text-ink">AI 小助手</h1>
-        <p class="text-caption text-ink-soft">所有聊天室都在這裡，點進去可以接著問；右下角的小視窗也是同一份。</p>
-      </div>
-    </header>
-
-    <div
-      class="grid h-[calc(100dvh-11rem)] min-h-[28rem] grid-cols-1 overflow-hidden border-2 border-frame bg-surface/95 md:grid-cols-[19rem_minmax(0,1fr)]"
-    >
+  <!-- 滿版（路由 meta.fill）：貼齊頂欄以下的整個畫面，頁面不捲動；左邊列表固定，只有列表本身和右邊的對話各自捲動 -->
+  <section
+    class="grid h-full min-h-0 grid-cols-1 overflow-clip bg-surface/95 transition-[grid-template-columns] duration-200 ease-out motion-reduce:transition-none"
+    :class="showRail ? 'md:grid-cols-[3.5rem_minmax(0,1fr)]' : 'md:grid-cols-[19rem_minmax(0,1fr)]'"
+  >
       <!-- 左：聊天室列表（手機在沒選聊天室時才顯示） -->
-      <aside class="min-h-0 flex-col border-line md:flex md:border-r" :class="showingChat ? 'hidden' : 'flex'" aria-label="聊天室列表">
+      <aside class="min-h-0 min-w-0 flex-col overflow-clip border-line md:flex md:border-r" :class="showingChat ? 'hidden' : 'flex'" aria-label="聊天室列表">
+        <!-- 收合後的窄欄：展開、開新聊天室 -->
+        <div v-if="showRail" class="flex flex-col items-center gap-2 py-3">
+          <button
+            type="button"
+            class="flex h-10 w-10 cursor-pointer items-center justify-center border border-line text-button text-ink-soft transition hover:bg-tint/10 hover:text-ink active:translate-y-[1px]"
+            aria-label="展開聊天室列表"
+            title="展開聊天室列表"
+            @click="toggleCollapsed"
+          >
+            <span aria-hidden="true">»</span>
+          </button>
+          <button
+            type="button"
+            class="flex h-10 w-10 cursor-pointer items-center justify-center border border-accent-hue/50 bg-accent-hue/15 text-button text-accent transition hover:bg-accent-hue/25 active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60"
+            :disabled="!canUseAi || generating"
+            aria-label="新聊天室"
+            :title="canUseAi ? '新聊天室' : 'AI 小助手尚未開通'"
+            @click="open(null)"
+          >
+            <span aria-hidden="true">＋</span>
+          </button>
+          <span class="mt-1 text-caption text-ink-muted [writing-mode:vertical-rl]">共 {{ sortedConversations.length }} 個聊天室</span>
+        </div>
+        <template v-else>
         <div class="space-y-2 border-b border-line p-3">
+          <!-- 右上留位置給固定在畫面右上的水晶球選單（FloatingMenu），滿版時它會壓在這一列上 -->
+          <div class="flex items-start gap-2 pr-14 md:pr-0">
+            <div class="min-w-0 flex-1">
+              <h1 class="text-title font-semibold text-ink">AI 小助手</h1>
+              <p class="text-caption text-ink-soft">點聊天室可以接著問；右下角的小視窗也是同一份。</p>
+            </div>
+            <button
+              type="button"
+              class="hidden min-h-9 shrink-0 cursor-pointer border border-line px-2 text-button text-ink-soft transition hover:bg-tint/10 hover:text-ink active:translate-y-[1px] md:block"
+              aria-label="收合聊天室列表"
+              @click="toggleCollapsed"
+            >
+              « 收合
+            </button>
+          </div>
           <button
             type="button"
             class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1 border border-accent-hue/50 bg-accent-hue/15 text-button text-accent transition hover:bg-accent-hue/25 active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60"
@@ -203,8 +264,6 @@ const TEXT_BUTTON =
                 <SkeletonBlock class="h-4 w-4/5 rounded-none" />
                 <SkeletonBlock class="h-3.5 w-24 rounded-none" />
               </div>
-              <SkeletonBlock class="h-8 w-8 rounded-none" />
-              <SkeletonBlock class="h-8 w-8 rounded-none" />
               <SkeletonBlock class="h-8 w-8 rounded-none" />
             </li>
           </ul>
@@ -253,24 +312,15 @@ const TEXT_BUTTON =
                     {{ formatTime(item.lastMessageAt ?? item.createdAt) }}<template v-if="item.messageCount">．{{ item.messageCount }} 則</template>
                   </span>
                 </button>
-                <!-- 釘選：已釘選的有框、圖示原色；沒釘選的圖示變灰（emoji 改不了顏色，用 grayscale） -->
-                <button
-                  type="button"
-                  :class="[ICON_BUTTON, item.pinned ? 'border-accent-hue/50 bg-accent-soft' : '']"
+                <!-- 釘選、改名、刪除收進「⋯」選單（2026-12-10 使用者要求：一列三個圖示太擠） -->
+                <ConversationActionsMenu
+                  :name="nameOf(item.title)"
+                  :pinned="item.pinned"
                   :disabled="busyId === item.id"
-                  :aria-pressed="Boolean(item.pinned)"
-                  :aria-label="`釘選「${nameOf(item.title)}」`"
-                  :title="item.pinned ? '取消釘選' : '釘選'"
-                  @click="pin(item.id)"
-                >
-                  <span aria-hidden="true" :class="item.pinned ? '' : 'opacity-50 grayscale'">📌</span>
-                </button>
-                <button type="button" :class="ICON_BUTTON" :disabled="busyId === item.id" :aria-label="`改名「${nameOf(item.title)}」`" title="改名" @click="startRename(item.id, item.title)">
-                  <span aria-hidden="true">✎</span>
-                </button>
-                <button type="button" :class="ICON_BUTTON" :disabled="busyId === item.id" :aria-label="`刪除「${nameOf(item.title)}」`" title="刪除" @click="remove(item.id, item.title)">
-                  <span aria-hidden="true">🗑</span>
-                </button>
+                  @pin="pin(item.id)"
+                  @rename="startRename(item.id, item.title)"
+                  @remove="remove(item.id, item.title)"
+                />
               </template>
             </li>
           </ul>
@@ -282,11 +332,13 @@ const TEXT_BUTTON =
             <p v-if="moreError" class="text-caption text-danger" role="alert">{{ moreError }}</p>
           </div>
         </div>
+        </template>
       </aside>
 
       <!-- 右：對話（手機在選了聊天室時才顯示）；和右下角的小視窗同一套樣式（.assistant-sheet：固定淺色、中性灰），頁面本身照網站主題 -->
       <div class="assistant-sheet min-h-0 min-w-0 flex-col bg-surface md:flex" :class="showingChat ? 'flex' : 'hidden'">
-        <div class="flex items-center gap-2 border-b border-line bg-surface px-3 py-2">
+        <!-- pr-16：讓開水晶球選單（固定在畫面右上） -->
+        <div class="flex items-center gap-2 border-b border-line bg-surface py-2 pl-3 pr-16">
           <button
             type="button"
             class="flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 text-caption text-ink-muted transition hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-hue md:hidden"
@@ -301,6 +353,5 @@ const TEXT_BUTTON =
         </div>
         <AssistantChat history-page />
       </div>
-    </div>
   </section>
 </template>
