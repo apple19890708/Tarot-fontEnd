@@ -2,10 +2,10 @@
 import { computed, nextTick, ref, watch } from 'vue'
 
 import FollowUpAnswer from './FollowUpAnswer.vue'
-import FollowUpFanDraw from './FollowUpFanDraw.vue'
 import NarrationFeedback from './NarrationFeedback.vue'
 import SkeletonBlock from './SkeletonBlock.vue'
 import { splitFollowUpAnswer } from '../lib/aiMarkdown'
+import { asyncPanel } from '../lib/asyncPanel'
 import { canUseAi, isLoggedIn } from '../lib/auth'
 import { CARD_IMAGE_HEIGHT, CARD_IMAGE_WIDTH, cardImageUrl, cardSrcset } from '../lib/cardStyle'
 import { smoothScrollTo } from '../lib/motion'
@@ -17,6 +17,9 @@ import { FOLLOW_UP_MAX_CARDS, FOLLOW_UP_MAX_ROUNDS, FOLLOW_UP_QUESTION_MAX, type
 // AI 的回答是一篇，依「## 追問 N」切開放在各自的追問底下；「綜合來看」放進最後一個有回答的追問裡
 // （再追問、重新回答時結論會變，跟著移到最新那一次）
 // （2026-11-13 使用者要求；原本整篇接在 AI 解讀下面，要上下來回對照）。
+// 自己抽牌、選已抽的牌：按了「開始」才用得到，晚點載入（這個元件在占卜頁的首頁 JS 裡，預算 190 KB）
+const FollowUpFanDraw = asyncPanel(() => import('./FollowUpFanDraw.vue'), 'h-40 w-full')
+const FollowUpInputDraw = asyncPanel(() => import('./FollowUpInputDraw.vue'), 'h-32 w-full')
 const props = defineProps<{ followUp: FollowUpController }>()
 // 未登入時按 AI 追問：交給外層帶去登入頁（先存好目前的結果）
 const emit = defineEmits<{ requestLogin: [] }>()
@@ -28,15 +31,18 @@ const COUNTS = Array.from({ length: FOLLOW_UP_MAX_CARDS }, (_, index) => index +
 const roundsLeft = computed(() => FOLLOW_UP_MAX_ROUNDS - props.followUp.rounds.length)
 const canDraw = computed(() => question.value.trim().length > 0 && !props.followUp.drawing)
 
-// 抽牌方式：自己抽（扇形牌堆，同手動抽牌，預設）或自動抽（2026-11-13 使用者要求能自己抽）
-type DrawWay = 'fan' | 'auto'
+// 抽牌方式：自己抽（扇形牌堆，同手動抽牌，預設）、自動抽（2026-11-13 使用者要求能自己抽），
+// 或選已抽的牌（手上用實體牌抽好了，直接指定是哪幾張、正逆位；2026-12-11 使用者要求）
+type DrawWay = 'fan' | 'auto' | 'input'
 const DRAW_WAYS: { key: DrawWay; label: string }[] = [
   { key: 'fan', label: '自己抽牌' },
   { key: 'auto', label: '自動抽牌' },
+  { key: 'input', label: '選已抽的牌' },
 ]
 const drawWay = ref<DrawWay>('fan')
-// 自己抽：按「開始抽牌」才展開牌堆（牌堆很高，不要一進頁面就擋住下面的內容）
-const fanOpen = ref(false)
+// 自己抽、選已抽的牌：按「開始抽牌／開始選牌」才展開（牌堆很高，不要一進頁面就擋住下面的內容）
+const drawOpen = ref(false)
+const START_LABELS: Record<DrawWay, string> = { fan: '開始抽牌', auto: '抽補充牌', input: '開始選牌' }
 
 // 把畫面帶到第 N 次追問的開頭。
 // 原因（2026-11-19 使用者回報「追問完視窗自動往下，看不到剛才的追問」）：使用者這時看著的是下面的牌堆或按鈕，
@@ -56,7 +62,7 @@ async function draw(picks?: ManualCardPick[]) {
   // 抽成功才清掉輸入、收起牌堆；失敗時留著，使用者不用重來
   if (ok) {
     question.value = ''
-    fanOpen.value = false
+    drawOpen.value = false
     // 抽完直接請 AI 回答，不用再按一次（2026-11-19 使用者要求）。
     // 沒開通或沒登入時照舊停在這裡，由下面的按鈕說明要怎麼做；上一篇回答還在寫時，useFollowUps.ask 會略過，等寫完再按
     if (canUseAi.value && !isAnswering.value) ask()
@@ -74,15 +80,15 @@ function ask() {
 
 function startDraw() {
   if (!canDraw.value) return
-  if (drawWay.value === 'fan') {
-    fanOpen.value = true
-  } else {
+  if (drawWay.value === 'auto') {
     void draw()
+  } else {
+    drawOpen.value = true
   }
 }
 
 // 換抽牌方式或抽滿了：收起牌堆
-watch(drawWay, () => (fanOpen.value = false))
+watch(drawWay, () => (drawOpen.value = false))
 
 // 點補充牌看牌義，一次只開一張；換一組牌時收起來
 const openCard = ref<string | null>(null)
@@ -317,7 +323,7 @@ const orientationLabel = (orientation: 'upright' | 'reversed') => (orientation =
               v-for="option in COUNTS"
               :key="option"
               type="button"
-              class="h-8 w-9 cursor-pointer border-2 text-button transition active:translate-x-[1px] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60 font-pixel"
+              class="h-8 min-h-[44px] w-9 min-w-[44px] cursor-pointer border-2 text-button transition desk:min-h-0 desk:min-w-0 active:translate-x-[1px] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60 font-pixel"
               :class="
                 count === option
                   ? 'border-ink-soft/60 bg-tint/10 text-ink'
@@ -338,7 +344,7 @@ const orientationLabel = (orientation: 'upright' | 'reversed') => (orientation =
             v-for="way in DRAW_WAYS"
             :key="way.key"
             type="button"
-            class="h-8 cursor-pointer whitespace-nowrap border-2 px-3 text-button transition active:translate-x-[1px] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60 font-pixel"
+            class="h-8 min-h-[44px] cursor-pointer whitespace-nowrap border-2 px-3 text-button transition desk:min-h-0 active:translate-x-[1px] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60 font-pixel"
             :class="drawWay === way.key ? 'border-ink-soft/60 bg-tint/10 text-ink' : 'border-tint/15 text-ink-muted hover:bg-tint/10'"
             :aria-pressed="drawWay === way.key"
             :disabled="followUp.drawing"
@@ -348,16 +354,16 @@ const orientationLabel = (orientation: 'upright' | 'reversed') => (orientation =
           </button>
         </div>
 
-        <!-- 兩種字疊在同一格，抽牌中按鈕不變寬；自己抽時牌堆展開後就不顯示這顆 -->
+        <!-- 兩種字疊在同一格，抽牌中按鈕不變寬；自己抽、選已抽的牌展開後就不顯示這顆 -->
         <button
-          v-if="!fanOpen"
+          v-if="!drawOpen"
           type="button"
-          class="grid h-8 cursor-pointer items-center border-2 border-accent-hue/40 bg-accent-hue/15 px-4 text-button font-medium text-accent transition hover:bg-accent-hue/25 active:translate-x-[2px] active:translate-y-[2px] disabled:cursor-not-allowed disabled:opacity-60 font-pixel"
+          class="grid h-8 min-h-[44px] cursor-pointer items-center border-2 border-accent-hue/40 bg-accent-hue/15 px-4 text-button font-medium text-accent transition desk:min-h-0 hover:bg-accent-hue/25 active:translate-x-[2px] active:translate-y-[2px] disabled:cursor-not-allowed disabled:opacity-60 font-pixel"
           :disabled="!canDraw"
           @click="startDraw"
         >
           <span class="[grid-area:1/1]" :class="followUp.drawing ? 'invisible' : ''" :aria-hidden="followUp.drawing">
-            {{ drawWay === 'fan' ? '開始抽牌' : '抽補充牌' }}
+            {{ START_LABELS[drawWay] }}
           </span>
           <span class="[grid-area:1/1]" :class="followUp.drawing ? '' : 'invisible'" :aria-hidden="!followUp.drawing">抽牌中…</span>
         </button>
@@ -366,12 +372,22 @@ const orientationLabel = (orientation: 'upright' | 'reversed') => (orientation =
 
       <!-- 自己抽：扇形牌堆（洗牌 → 切牌 → 點牌），桌上已有的牌不會出現 -->
       <FollowUpFanDraw
-        v-if="fanOpen"
+        v-if="drawOpen && drawWay === 'fan'"
         :count="count"
         :exclude-ids="followUp.usedCardIds"
         :busy="followUp.drawing"
         @submit="draw"
-        @cancel="fanOpen = false"
+        @cancel="drawOpen = false"
+      />
+
+      <!-- 選已抽的牌：照張數排好位置，點一格挑牌、選正逆位；桌上已有的牌不能選 -->
+      <FollowUpInputDraw
+        v-else-if="drawOpen && drawWay === 'input'"
+        :count="count"
+        :exclude-ids="followUp.usedCardIds"
+        :busy="followUp.drawing"
+        @submit="draw"
+        @cancel="drawOpen = false"
       />
 
       <p v-if="followUp.drawError" class="border-2 border-danger-hue/20 bg-danger-hue/10 px-3 py-2 text-caption text-danger">

@@ -4,7 +4,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import FanDeck from './FanDeck.vue'
 import SkeletonBlock from './SkeletonBlock.vue'
 import SpreadSlots from './SpreadSlots.vue'
-import { fetchCards } from '../lib/api'
+import { loadTarotCards } from '../lib/tarotCardList'
 import type { CardSummary, DeckCard, FanPhase, ManualCardPick } from '../types'
 
 // 追問的補充牌自己抽（2026-11-13 使用者要求「邏輯跟手動抽牌那邊一樣」）：
@@ -17,9 +17,6 @@ const props = defineProps<{
   busy: boolean
 }>()
 const emit = defineEmits<{ submit: [picks: ManualCardPick[]]; cancel: [] }>()
-
-// 全牌清單只抓一次，同一頁之後的追問共用
-let cardsCache: CardSummary[] | null = null
 
 const allCards = ref<CardSummary[]>([])
 const loadError = ref('')
@@ -46,8 +43,8 @@ function shuffle() {
 async function load() {
   loadError.value = ''
   try {
-    cardsCache ??= await fetchCards()
-    allCards.value = cardsCache
+    // 全牌清單只抓一次，同一頁之後的追問、「選已抽的牌」共用
+    allCards.value = await loadTarotCards()
     shuffle()
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '無法載入牌卡清單'

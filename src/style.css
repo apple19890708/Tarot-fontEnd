@@ -14,6 +14,10 @@
    和 AssistantPanel.vue 的 FLOAT_QUERY 要一起改 */
 @custom-variant panel-float (@media (min-width: 640px) and (min-height: 501px));
 
+/* 一般的「桌機大小」：寬 640px 以上、而且高度夠（> 500px）。手機直向、橫向（例如 667×375）都不算，
+   觸控目標在這之外一律 44px（ui-check「矮的螢幕也是手機」），例如 min-h-[44px] desk:min-h-8。條件和 panel-float 相同 */
+@custom-variant desk (@media (min-width: 640px) and (min-height: 501px));
+
 @theme {
   --font-pixel: 'Fusion Pixel', 'Noto Serif TC', monospace;
   /* 長段落的對話文字（AI 小助手）：無襯線字在窄欄裡比襯線字好讀。不另外下載字型，用系統內建的 */
