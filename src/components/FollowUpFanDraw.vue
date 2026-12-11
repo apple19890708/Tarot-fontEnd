@@ -6,6 +6,7 @@ import SkeletonBlock from './SkeletonBlock.vue'
 import SpreadSlots from './SpreadSlots.vue'
 import { loadTarotCards } from '../lib/tarotCardList'
 import type { CardSummary, DeckCard, FanPhase, ManualCardPick } from '../types'
+import { FOLLOW_UP_PRIMARY, FOLLOW_UP_SECONDARY } from './followUpButtons'
 
 // 追問的補充牌自己抽（2026-11-13 使用者要求「邏輯跟手動抽牌那邊一樣」）：
 // 洗牌 → 切牌 → 選一落 → 從扇形裡點牌，正逆位在洗牌時就決定（同 HomeView 的 shuffleDeck）。
@@ -95,7 +96,7 @@ function submit() {
         <div class="flex gap-2">
           <button
             type="button"
-            class="h-8 cursor-pointer whitespace-nowrap border-2 border-tint/15 px-3 text-button text-ink-soft transition hover:bg-tint/10 active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-40 font-pixel"
+            class="h-8 min-h-[44px] cursor-pointer whitespace-nowrap border-2 border-tint/15 px-3 text-button text-ink-soft transition hover:bg-tint/10 active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-40 desk:min-h-0 font-pixel"
             :disabled="picked.length === 0 || busy"
             @click="undo"
           >
@@ -103,7 +104,7 @@ function submit() {
           </button>
           <button
             type="button"
-            class="h-8 cursor-pointer whitespace-nowrap border-2 border-tint/15 px-3 text-button text-ink-soft transition hover:bg-tint/10 active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-40 font-pixel"
+            class="h-8 min-h-[44px] cursor-pointer whitespace-nowrap border-2 border-tint/15 px-3 text-button text-ink-soft transition hover:bg-tint/10 active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-40 desk:min-h-0 font-pixel"
             :disabled="busy"
             @click="shuffle"
           >
@@ -125,7 +126,7 @@ function submit() {
       <div v-if="fanPhase === 'shuffling'" class="flex justify-center">
         <button
           type="button"
-          class="h-9 cursor-pointer border-2 border-accent-hue/40 bg-accent-hue/15 px-6 text-button font-medium text-accent transition hover:bg-accent-hue/25 active:translate-x-[2px] active:translate-y-[2px] font-pixel"
+          :class="[FOLLOW_UP_PRIMARY, 'px-8']"
           @click="fanRef?.cut()"
         >
           切牌
@@ -134,12 +135,20 @@ function submit() {
 
       <SpreadSlots v-if="showSlots" :labels="labels" :cards="picked" />
 
-      <div class="flex flex-wrap gap-2">
-        <!-- 兩種字疊在同一格，送出中按鈕不變寬 -->
+      <div class="flex flex-wrap justify-end gap-2">
+        <!-- 兩種字疊在同一格，送出中按鈕不變寬；取消在左、送出在右，和「選已抽的牌」一樣 -->
+        <button
+          type="button"
+          :class="FOLLOW_UP_SECONDARY"
+          :disabled="busy"
+          @click="emit('cancel')"
+        >
+          取消
+        </button>
         <button
           v-if="showSlots"
           type="button"
-          class="grid h-9 flex-1 cursor-pointer items-center border-2 border-accent-hue/40 bg-accent-hue/15 px-5 text-button font-medium text-accent transition hover:bg-accent-hue/25 active:translate-x-[2px] active:translate-y-[2px] disabled:cursor-not-allowed disabled:opacity-60 font-pixel"
+          :class="[FOLLOW_UP_PRIMARY, 'flex-1 sm:flex-none sm:min-w-[11em]']"
           :disabled="!pickedEnough || busy"
           @click="submit"
         >
@@ -147,14 +156,6 @@ function submit() {
             {{ pickedEnough ? '用這幾張追問' : `還要再選 ${count - picked.length} 張` }}
           </span>
           <span class="[grid-area:1/1]" :class="busy ? '' : 'invisible'" :aria-hidden="!busy">送出中…</span>
-        </button>
-        <button
-          type="button"
-          class="h-9 cursor-pointer border-2 border-tint/15 px-4 text-button text-ink-soft transition hover:bg-tint/10 active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-40 font-pixel"
-          :disabled="busy"
-          @click="emit('cancel')"
-        >
-          取消
         </button>
       </div>
     </template>

@@ -1,5 +1,5 @@
 // 塔羅：牌陣、抽牌、占卜紀錄（v13）、抽牌追問（v23）、AI 解讀
-import type { CardSummary, CustomPosition, FollowUpRound, ManualCardPick, MarketSnapshot, NarrationFeedback, NarrationFeedbackReason, NarrationFeedbackValue, NarrationStreamEvent, QuestionDomain, ReadingDetail, ReadingHistoryResponse, ReadingResponse, Spread } from '../../types'
+import type { CardSummary, CustomPosition, FollowUpMethod, FollowUpRound, ManualCardPick, MarketSnapshot, NarrationFeedback, NarrationFeedbackReason, NarrationFeedbackValue, NarrationStreamEvent, QuestionDomain, ReadingDetail, ReadingHistoryResponse, ReadingResponse, Spread } from '../../types'
 
 import { postStream, request } from './client'
 
@@ -75,12 +75,15 @@ export function updateReadingNarration(
 export interface FollowUpPayload {
   question: string
   cards: ManualCardPick[]
+  method?: FollowUpMethod
 }
 
 export function toFollowUpPayload(followUps: FollowUpRound[]): FollowUpPayload[] {
   return followUps.map((round) => ({
     question: round.question,
     cards: round.cards.map((entry) => ({ id: entry.card.id, orientation: entry.orientation })),
+    // 照抽牌時後端回的帶回去，保存與延伸回答才記得是怎麼抽的；沒有就不帶（後端保留原本存的值）
+    ...(round.method ? { method: round.method } : {}),
   }))
 }
 
@@ -88,17 +91,24 @@ const baseCardsOf = (reading: ReadingResponse): ManualCardPick[] =>
   reading.cards.map((entry) => ({ id: entry.card.id, orientation: entry.orientation }))
 
 // 追問抽牌：後端從還沒出現過的牌裡抽（原牌陣與之前的補充牌不會再出現）。
-// picks：使用者自己在扇形牌堆抽的牌（正逆位洗牌時已決定）；有帶就用它，後端只檢查與補上牌義
+// picks：使用者指定的牌（扇形牌堆抽的 picked，或手動選已抽好的實體牌 manual）；有帶就用它，後端只檢查與補上牌義。
+// 沒帶 picks 是自動抽（後端回 method: 'random'）
 export function drawFollowUp(
   reading: ReadingResponse,
   followUps: FollowUpRound[],
   question: string,
   count: number,
-  picks?: ManualCardPick[],
+  picks?: { cards: ManualCardPick[]; method: 'picked' | 'manual' },
 ) {
   return request<FollowUpRound>('/api/readings/follow-up/draw', {
     method: 'POST',
-    body: JSON.stringify({ cards: baseCardsOf(reading), followUps: toFollowUpPayload(followUps), question, count, picks }),
+    body: JSON.stringify({
+      cards: baseCardsOf(reading),
+      followUps: toFollowUpPayload(followUps),
+      question,
+      count,
+      ...(picks ? { picks: picks.cards, method: picks.method } : {}),
+    }),
   })
 }
 

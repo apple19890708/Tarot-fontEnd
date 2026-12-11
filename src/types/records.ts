@@ -76,9 +76,14 @@ export interface ReadingDetail {
 // 占卜完針對同一件事再問、再抽 1～3 張補充牌，最多三次。補充牌沒有牌陣位置
 export type FollowUpCard = Omit<ReadingCard, 'position'>
 
+// 補充牌怎麼來的：random＝自動抽、picked＝自己在扇形牌堆抽、manual＝手動指定已經抽好的實體牌。
+// 後端 2026-12-11 新增；舊紀錄、舊版後端沒有（null 或不帶）
+export type FollowUpMethod = 'random' | 'picked' | 'manual'
+
 export interface FollowUpRound {
   question: string
   cards: FollowUpCard[]
+  method?: FollowUpMethod | null
   createdAt?: string
 }
 

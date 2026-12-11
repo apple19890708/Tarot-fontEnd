@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 
 import FollowUpAnswer from './FollowUpAnswer.vue'
+import FollowUpFanDraw from './FollowUpFanDraw.vue'
+import FollowUpInputDraw from './FollowUpInputDraw.vue'
+import { FOLLOW_UP_PRIMARY, FOLLOW_UP_SEGMENT, FOLLOW_UP_SEGMENT_OFF, FOLLOW_UP_SEGMENT_ON } from './followUpButtons'
 import NarrationFeedback from './NarrationFeedback.vue'
 import SkeletonBlock from './SkeletonBlock.vue'
 import { splitFollowUpAnswer } from '../lib/aiMarkdown'
-import { asyncPanel } from '../lib/asyncPanel'
 import { canUseAi, isLoggedIn } from '../lib/auth'
 import { CARD_IMAGE_HEIGHT, CARD_IMAGE_WIDTH, cardImageUrl, cardSrcset } from '../lib/cardStyle'
 import { smoothScrollTo } from '../lib/motion'
@@ -17,10 +19,10 @@ import { FOLLOW_UP_MAX_CARDS, FOLLOW_UP_MAX_ROUNDS, FOLLOW_UP_QUESTION_MAX, type
 // AI 的回答是一篇，依「## 追問 N」切開放在各自的追問底下；「綜合來看」放進最後一個有回答的追問裡
 // （再追問、重新回答時結論會變，跟著移到最新那一次）
 // （2026-11-13 使用者要求；原本整篇接在 AI 解讀下面，要上下來回對照）。
-// 自己抽牌、選已抽的牌：按了「開始」才用得到，晚點載入（這個元件在占卜頁的首頁 JS 裡，預算 190 KB）
-const FollowUpFanDraw = asyncPanel(() => import('./FollowUpFanDraw.vue'), 'h-40 w-full')
-const FollowUpInputDraw = asyncPanel(() => import('./FollowUpInputDraw.vue'), 'h-32 w-full')
 const props = defineProps<{ followUp: FollowUpController }>()
+// 同一頁有兩個追問區（例如紀錄頁）時 label 的 id 不能撞
+const uid = useId()
+
 // 未登入時按 AI 追問：交給外層帶去登入頁（先存好目前的結果）
 const emit = defineEmits<{ requestLogin: [] }>()
 
@@ -56,9 +58,10 @@ async function scrollToRound(roundIndex: number) {
   smoothScrollTo(el.getBoundingClientRect().top + window.scrollY - 16)
 }
 
-async function draw(picks?: ManualCardPick[]) {
+// 不帶 picks＝自動抽；自己抽牌是 picked、選已抽的牌是 manual（後端存進紀錄，畫面標「手動選的牌」）
+async function draw(picks?: { cards: ManualCardPick[]; method: 'picked' | 'manual' }) {
   if (!canDraw.value) return
-  const ok = await props.followUp.draw(question.value.trim(), picks?.length ?? count.value, picks)
+  const ok = await props.followUp.draw(question.value.trim(), picks?.cards.length ?? count.value, picks)
   // 抽成功才清掉輸入、收起牌堆；失敗時留著，使用者不用重來
   if (ok) {
     question.value = ''
@@ -148,7 +151,9 @@ const orientationLabel = (orientation: 'upright' | 'reversed') => (orientation =
         :data-round="roundIndex"
         class="min-w-0 border-2 border-tint/10 bg-tint/5 p-3 sm:rounded-2xl sm:border sm:p-6"
       >
-        <p class="text-caption text-ink-muted">追問 {{ roundIndex + 1 }}</p>
+        <p class="text-caption text-ink-muted">
+          追問 {{ roundIndex + 1 }}<template v-if="round.method === 'manual'">・手動選的牌</template>
+        </p>
         <p class="mt-1 break-words text-body font-medium text-accent sm:text-subtitle">{{ round.question }}</p>
 
         <div class="mt-3 flex flex-wrap gap-3">
@@ -315,20 +320,18 @@ const orientationLabel = (orientation: 'upright' | 'reversed') => (orientation =
         />
       </label>
 
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div class="flex items-center gap-2">
-          <span class="whitespace-nowrap text-caption text-ink-soft">抽幾張</span>
-          <div class="flex gap-1" role="group" aria-label="補充牌張數">
+      <!-- 設定和動作分開（2026-12-11 使用者：「開始抽牌按鈕應該做點區隔 不然很容易誤會」）：
+           抽幾張、抽牌方式是兩組分段切換（選中用中性色，同頁的設定類按鈕，見 ui-check 第 0 節），
+           「開始」放在分隔線下面，用主要按鈕的樣子、比選項大，原本三顆排一列像是第三種抽法 -->
+      <div class="flex flex-wrap gap-x-6 gap-y-3">
+        <div class="min-w-0">
+          <span :id="`${uid}-count`" class="block text-caption text-ink-soft">抽幾張</span>
+          <div class="mt-1 inline-flex gap-1 border-2 border-tint/10 bg-sink/20 p-1" role="group" :aria-labelledby="`${uid}-count`">
             <button
               v-for="option in COUNTS"
               :key="option"
               type="button"
-              class="h-8 min-h-[44px] w-9 min-w-[44px] cursor-pointer border-2 text-button transition desk:min-h-0 desk:min-w-0 active:translate-x-[1px] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60 font-pixel"
-              :class="
-                count === option
-                  ? 'border-ink-soft/60 bg-tint/10 text-ink'
-                  : 'border-tint/15 text-ink-muted hover:bg-tint/10'
-              "
+              :class="[FOLLOW_UP_SEGMENT, 'w-9 min-w-[44px] desk:min-w-0', count === option ? FOLLOW_UP_SEGMENT_ON : FOLLOW_UP_SEGMENT_OFF]"
               :aria-pressed="count === option"
               :disabled="followUp.drawing"
               @click="count = option"
@@ -337,37 +340,43 @@ const orientationLabel = (orientation: 'upright' | 'reversed') => (orientation =
             </button>
           </div>
         </div>
-
-        <!-- 抽牌方式：單選，選中用中性色（同頁的篩選類按鈕，見 ui-check 第 0 節） -->
-        <div class="flex gap-1" role="group" aria-label="抽牌方式">
-          <button
-            v-for="way in DRAW_WAYS"
-            :key="way.key"
-            type="button"
-            class="h-8 min-h-[44px] cursor-pointer whitespace-nowrap border-2 px-3 text-button transition desk:min-h-0 active:translate-x-[1px] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60 font-pixel"
-            :class="drawWay === way.key ? 'border-ink-soft/60 bg-tint/10 text-ink' : 'border-tint/15 text-ink-muted hover:bg-tint/10'"
-            :aria-pressed="drawWay === way.key"
-            :disabled="followUp.drawing"
-            @click="drawWay = way.key"
-          >
-            {{ way.label }}
-          </button>
+        <div class="w-full min-w-0 sm:w-auto">
+          <span :id="`${uid}-way`" class="block text-caption text-ink-soft">抽牌方式</span>
+          <!-- 手機三格等寬排滿一行（320 寬時用 flex 會把第三個擠到下一行；內距縮小，「選已抽的牌」才放得下） -->
+          <div class="mt-1 grid grid-cols-3 gap-0.5 border-2 border-tint/10 bg-sink/20 p-0.5 sm:inline-flex sm:gap-1 sm:p-1" role="group" :aria-labelledby="`${uid}-way`">
+            <button
+              v-for="way in DRAW_WAYS"
+              :key="way.key"
+              type="button"
+              :class="[FOLLOW_UP_SEGMENT, 'px-0.5 sm:px-3', drawWay === way.key ? FOLLOW_UP_SEGMENT_ON : FOLLOW_UP_SEGMENT_OFF]"
+              :aria-pressed="drawWay === way.key"
+              :disabled="followUp.drawing"
+              @click="drawWay = way.key"
+            >
+              {{ way.label }}
+            </button>
+          </div>
         </div>
+      </div>
 
-        <!-- 兩種字疊在同一格，抽牌中按鈕不變寬；自己抽、選已抽的牌展開後就不顯示這顆 -->
+      <!-- 主要動作：自己抽、選已抽的牌展開後就不顯示這顆（展開的面板裡有自己的送出鈕）。
+           兩種字疊在同一格，抽牌中按鈕不變寬；不能按時原因寫在按鈕旁邊 -->
+      <div v-if="!drawOpen" class="flex flex-col-reverse gap-2 border-t border-tint/10 pt-3 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+        <p v-if="!question.trim() && !followUp.drawing" :id="`${uid}-why`" class="text-caption text-ink-muted sm:text-right">
+          先在上面寫下想追問什麼，才能抽牌。
+        </p>
         <button
-          v-if="!drawOpen"
           type="button"
-          class="grid h-8 min-h-[44px] cursor-pointer items-center border-2 border-accent-hue/40 bg-accent-hue/15 px-4 text-button font-medium text-accent transition desk:min-h-0 hover:bg-accent-hue/25 active:translate-x-[2px] active:translate-y-[2px] disabled:cursor-not-allowed disabled:opacity-60 font-pixel"
+          :class="[FOLLOW_UP_PRIMARY, 'w-full sm:w-auto sm:min-w-[11em]']"
           :disabled="!canDraw"
+          :aria-describedby="!question.trim() ? `${uid}-why` : undefined"
           @click="startDraw"
         >
           <span class="[grid-area:1/1]" :class="followUp.drawing ? 'invisible' : ''" :aria-hidden="followUp.drawing">
-            {{ START_LABELS[drawWay] }}
+            {{ START_LABELS[drawWay] }} →
           </span>
           <span class="[grid-area:1/1]" :class="followUp.drawing ? '' : 'invisible'" :aria-hidden="!followUp.drawing">抽牌中…</span>
         </button>
-        <span v-if="!question.trim() && !followUp.drawing" class="text-caption text-ink-muted">先寫下追問的內容才能抽牌。</span>
       </div>
 
       <!-- 自己抽：扇形牌堆（洗牌 → 切牌 → 點牌），桌上已有的牌不會出現 -->
@@ -376,7 +385,7 @@ const orientationLabel = (orientation: 'upright' | 'reversed') => (orientation =
         :count="count"
         :exclude-ids="followUp.usedCardIds"
         :busy="followUp.drawing"
-        @submit="draw"
+        @submit="(cards) => draw({ cards, method: 'picked' })"
         @cancel="drawOpen = false"
       />
 
@@ -386,7 +395,7 @@ const orientationLabel = (orientation: 'upright' | 'reversed') => (orientation =
         :count="count"
         :exclude-ids="followUp.usedCardIds"
         :busy="followUp.drawing"
-        @submit="draw"
+        @submit="(cards) => draw({ cards, method: 'manual' })"
         @cancel="drawOpen = false"
       />
 

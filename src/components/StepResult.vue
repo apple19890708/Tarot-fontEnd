@@ -6,7 +6,6 @@ import { canUseAi, isLoggedIn } from '../lib/auth'
 
 import BackToTop from './BackToTop.vue'
 import ExportButton from './ExportButton.vue'
-import FollowUpPanel from './FollowUpPanel.vue'
 import NarrationFeedback from './NarrationFeedback.vue'
 import PixelChevron from './PixelChevron.vue'
 import ReadingAnalysisPanel from './ReadingAnalysisPanel.vue'
@@ -17,6 +16,8 @@ import SpreadLayout from './SpreadLayout.vue'
 // 原本靜態 import，首頁一打開就多下載約 120KB（gzip）。寫法照 JournalView 的 JournalTimeline
 const MarketPanel = asyncPanel(() => import('./MarketPanel.vue'))
 const QuantPanel = asyncPanel(() => import('./QuantPanel.vue'))
+// 追問區在結果頁最下面、抽完牌才用得到，晚點載入（首頁 JS 預算 190 KB，2026-12-11 加「選已抽的牌」時只剩 0.1 KB）
+const FollowUpPanel = asyncPanel(() => import('./FollowUpPanel.vue'), 'h-48 w-full')
 import { asyncPanel } from '../lib/asyncPanel'
 import type { NarrationView } from '../lib/useTarotNarration'
 import { CARD_IMAGE_HEIGHT, CARD_IMAGE_WIDTH, cardImageUrl, cardSrcset } from '../lib/cardStyle'

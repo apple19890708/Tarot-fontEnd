@@ -113,7 +113,7 @@ export function useFollowUps(options: FollowUpOptions) {
     }
   }
 
-  async function draw(question: string, count: number, picks?: ManualCardPick[]) {
+  async function draw(question: string, count: number, picks?: { cards: ManualCardPick[]; method: 'picked' | 'manual' }) {
     const reading = options.reading.value
     if (!reading || drawing.value || rounds.value.length >= FOLLOW_UP_MAX_ROUNDS) return false
     const current = generation

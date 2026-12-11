@@ -12,6 +12,7 @@ import { tarotCardGroups } from '../lib/cardGroups'
 import { pickAvailability, placeCard, resizeSlots, slotsToPicks, type InputSlot, type Orientation } from '../lib/followUpInput'
 import { loadTarotCards } from '../lib/tarotCardList'
 import type { CardSummary, ManualCardPick } from '../types'
+import { FOLLOW_UP_PRIMARY, FOLLOW_UP_SECONDARY, FOLLOW_UP_SEGMENT, FOLLOW_UP_SEGMENT_OFF, FOLLOW_UP_SEGMENT_ON } from './followUpButtons'
 
 const props = defineProps<{
   count: number
@@ -88,9 +89,6 @@ const ORIENTATIONS: { key: Orientation; label: string }[] = [
   { key: 'upright', label: '正位' },
   { key: 'reversed', label: '逆位' },
 ]
-// 手機（含矮螢幕的橫向）觸控目標 44px：rem 尺寸會跟著根字級縮小，用 px 下限（ui-check）
-const SMALL_BUTTON =
-  'min-h-[44px] cursor-pointer whitespace-nowrap border-2 px-3 text-button transition active:translate-x-[1px] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60 desk:min-h-8 font-pixel'
 </script>
 
 <template>
@@ -140,12 +138,12 @@ const SMALL_BUTTON =
 
         <template v-if="slot">
           <!-- 手機放不下時正逆位與 ✕ 換到下一行（牌名不會被擠成一個字，2026-12-11 375 寬截圖發現） -->
-          <div class="ml-auto flex gap-1" role="group" :aria-label="`補充牌 ${index + 1} 的正逆位`">
+          <div class="ml-auto flex gap-1 border-2 border-tint/10 bg-sink/20 p-1" role="group" :aria-label="`補充牌 ${index + 1} 的正逆位`">
             <button
               v-for="option in ORIENTATIONS"
               :key="option.key"
               type="button"
-              :class="[SMALL_BUTTON, slot.orientation === option.key ? 'border-ink-soft/60 bg-tint/10 text-ink' : 'border-tint/15 text-ink-muted hover:bg-tint/10']"
+              :class="[FOLLOW_UP_SEGMENT, 'px-3', slot.orientation === option.key ? FOLLOW_UP_SEGMENT_ON : FOLLOW_UP_SEGMENT_OFF]"
               :aria-pressed="slot.orientation === option.key"
               :disabled="busy"
               @click="setOrientation(index, option.key)"
@@ -168,10 +166,10 @@ const SMALL_BUTTON =
     </ol>
 
     <div class="flex flex-wrap items-center justify-end gap-2">
-      <button type="button" :class="[SMALL_BUTTON, 'border-tint/15 text-ink-soft hover:bg-tint/10']" :disabled="busy" @click="emit('cancel')">取消</button>
+      <button type="button" :class="FOLLOW_UP_SECONDARY" :disabled="busy" @click="emit('cancel')">取消</button>
       <button
         type="button"
-        class="grid min-h-[44px] cursor-pointer items-center border-2 border-accent-hue/40 bg-accent-hue/15 px-4 text-button font-medium text-accent transition hover:bg-accent-hue/25 active:translate-x-[2px] active:translate-y-[2px] disabled:cursor-not-allowed disabled:opacity-60 desk:min-h-8 font-pixel"
+        :class="[FOLLOW_UP_PRIMARY, 'flex-1 sm:flex-none sm:min-w-[11em]']"
         :disabled="!picks || busy"
         @click="submit"
       >
