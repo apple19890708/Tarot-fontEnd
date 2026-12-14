@@ -127,9 +127,9 @@ const orientationLabel = (orientation: 'upright' | 'reversed') => (orientation =
 </script>
 
 <template>
-  <section ref="panelEl" class="min-w-0 border-2 border-tint/10 bg-sink/45 p-3 sm:p-5">
-    <p class="text-[10px] uppercase tracking-[0.2em] text-ink-muted sm:text-xs sm:tracking-[0.3em]">Follow-up</p>
-    <h3 class="mt-2 text-subtitle font-semibold text-ink">追問與補充牌</h3>
+  <section ref="panelEl" class="min-w-0 border-2 border-tint/10 bg-sink/45 p-3 sm:rounded-[1.75rem] sm:border sm:p-8">
+    <p class="text-caption uppercase tracking-[0.3em] text-ink-muted">Follow-up</p>
+    <h3 class="mt-2 text-title font-semibold text-ink">追問與補充牌</h3>
     <p class="mt-1 text-caption text-ink-muted">
       還想知道更多？針對同一件事再問、再抽 1～{{ FOLLOW_UP_MAX_CARDS }} 張補充牌，最多 {{ FOLLOW_UP_MAX_ROUNDS }} 次。補充牌和上面的牌來自同一副，不會重複。
     </p>
@@ -140,10 +140,10 @@ const orientationLabel = (orientation: 'upright' | 'reversed') => (orientation =
         v-for="(round, roundIndex) in followUp.rounds"
         :key="roundIndex"
         :data-round="roundIndex"
-        class="min-w-0 border-2 border-tint/10 bg-tint/5 p-3 sm:p-4"
+        class="min-w-0 border-2 border-tint/10 bg-tint/5 p-3 sm:rounded-2xl sm:border sm:p-6"
       >
         <p class="text-caption text-ink-muted">追問 {{ roundIndex + 1 }}</p>
-        <p class="mt-1 break-words text-body font-medium text-accent">{{ round.question }}</p>
+        <p class="mt-1 break-words text-body font-medium text-accent sm:text-subtitle">{{ round.question }}</p>
 
         <div class="mt-3 flex flex-wrap gap-3">
           <button

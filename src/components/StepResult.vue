@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { AI_TABLE_CLASS, renderAiMarkdown } from '../lib/aiMarkdown'
+import { AI_TABLE_CLASS, READING_PROSE, renderAiMarkdown } from '../lib/aiMarkdown'
 import { canUseAi, isLoggedIn } from '../lib/auth'
 
 import BackToTop from './BackToTop.vue'
@@ -340,10 +340,10 @@ function formatSuit(suit: string | null) {
     <div
       v-if="resultSpread"
       :data-nav="stockMode ? '牌面輔助' : '牌陣'"
-      class="border-2 border-tint/10 bg-sink/45 p-3 sm:p-5"
+      class="rounded-[1.5rem] border border-tint/10 bg-sink/45 p-3 sm:p-6"
       :class="{ 'order-2': stockMode }"
     >
-      <p class="mb-3 text-[10px] uppercase tracking-[0.2em] text-ink-muted sm:text-xs sm:tracking-[0.3em]">
+      <p class="mb-3 text-caption uppercase tracking-[0.3em] text-ink-muted">
         {{ stockMode ? 'Tarot Guidance' : 'Spread Layout' }}
       </p>
       <p v-if="stockMode" class="mb-4 text-sm leading-7 text-ink-muted">
@@ -352,12 +352,14 @@ function formatSuit(suit: string | null) {
       <SpreadLayout :spread="resultSpread" :cards="reading.cards" />
     </div>
 
-    <div data-nav="每張牌的牌義" class="grid min-w-0 gap-4 @3xl:grid-cols-2" :class="{ 'order-3': stockMode }">
+    <!-- 2026-12-11 桌機閱讀排版：容器寬度 36rem 以上（@xl，桌機與平板）卡片不再固定高度、不在卡片裡捲動，牌圖放大；
+         @3xl 起排兩欄。手機維持原本固定高度、在卡片裡捲（使用者只要求調整桌機） -->
+    <div data-nav="每張牌的牌義" class="grid min-w-0 gap-4 @3xl:grid-cols-2 @3xl:gap-5" :class="{ 'order-3': stockMode }">
       <article
         v-for="(entry, index) in reading.cards"
         :key="`${entry.position?.key ?? index}-${entry.card.id}`"
-        class="flex h-[24rem] min-w-0 flex-col border-2 bg-sink/45 p-4 sm:h-[26rem] sm:p-5"
-        :class="reading.analysis?.theme.focusIndex === index ? 'border-accent-hue/40' : 'border-tint/10'"
+        class="flex h-[24rem] min-w-0 flex-col border-2 bg-sink/45 p-4 @xl:h-auto @xl:rounded-[1.5rem] @xl:border @xl:p-6"
+        :class="reading.analysis?.theme.focusIndex === index ? 'border-accent-hue/40 @xl:shadow-[0_0_0_1px_var(--c-accent-line)]' : 'border-tint/10'"
       >
         <div class="flex min-w-0 flex-shrink-0 items-start justify-between gap-3">
           <div class="flex min-w-0 items-start gap-3">
@@ -370,66 +372,66 @@ function formatSuit(suit: string | null) {
               loading="lazy"
               decoding="async"
               :alt="entry.card.nameZh"
-              class="h-20 w-[2.9rem] flex-shrink-0 object-cover shadow-lg transition sm:h-24 sm:w-14"
+              class="h-20 w-[2.9rem] flex-shrink-0 object-cover shadow-lg transition sm:h-24 sm:w-14 @xl:h-auto @xl:w-20 @xl:rounded-md @xl:object-contain"
               :class="{ 'rotate-180': entry.orientation === 'reversed' }"
             />
             <div class="min-w-0">
-              <p class="text-[10px] uppercase tracking-[0.15em] text-ink-muted sm:text-xs sm:tracking-[0.28em]">
+              <p class="text-caption tracking-[0.2em] text-accent">
                 {{ entry.position?.label ?? `第 ${index + 1} 張` }}
               </p>
               <h3 class="mt-1.5 break-words font-pixel text-[24px] text-ink sm:mt-2">{{ entry.card.nameZh }}</h3>
-              <p class="mt-1 break-words text-xs text-ink-muted sm:text-sm">{{ entry.card.nameEn || formatSuit(entry.card.suit) }}</p>
+              <p class="mt-1 break-words text-caption italic text-ink-muted">{{ entry.card.nameEn || formatSuit(entry.card.suit) }}</p>
             </div>
           </div>
           <div class="flex flex-col items-end gap-1 sm:gap-2">
-            <span class="border-2 border-accent-hue/20 bg-accent-hue/10 px-2 py-0.5 text-[10px] font-medium text-accent sm:px-3 sm:py-1 sm:text-xs">
+            <span class="whitespace-nowrap border-2 border-accent-hue/20 bg-accent-hue/10 px-2 py-0.5 text-caption font-medium text-accent sm:px-3 @xl:rounded-full @xl:border">
               {{ formatOrientation(entry.orientation) }}
             </span>
             <span
               v-if="reading.analysis?.theme.focusIndex === index"
-              class="bg-accent-hue/90 px-2 py-0.5 text-[10px] font-semibold text-slate-950 sm:px-3 sm:py-1 sm:text-xs"
+              class="whitespace-nowrap bg-accent-hue px-2 py-0.5 text-caption font-semibold text-surface sm:px-3 @xl:rounded-full"
             >
               焦點牌
             </span>
-            <span v-if="entry.card.element" class="bg-tint/8 px-2 py-0.5 text-[10px] text-ink-soft sm:px-3 sm:py-1 sm:text-xs">
+            <span v-if="entry.card.element" class="whitespace-nowrap bg-tint/8 px-2 py-0.5 text-caption text-ink-soft sm:px-3 @xl:rounded-full">
               {{ formatElement(entry.card.element) }}元素
             </span>
-            <span v-if="courtRoles.has(index)" class="bg-tint/8 px-2 py-0.5 text-[10px] text-ink-soft sm:px-3 sm:py-1 sm:text-xs">
+            <span v-if="courtRoles.has(index)" class="whitespace-nowrap bg-tint/8 px-2 py-0.5 text-caption text-ink-soft sm:px-3 @xl:rounded-full">
               {{ courtRoles.get(index) }}
             </span>
           </div>
         </div>
 
-        <!-- 內容區：固定卡片高度，超出的牌義在這裡捲動 -->
-        <div class="mt-4 min-h-0 min-w-0 flex-1 overflow-y-auto pr-1">
+        <!-- 內容區：手機固定卡片高度，超出的牌義在這裡捲動；桌機整張展開 -->
+        <div class="mt-4 min-h-0 min-w-0 flex-1 overflow-y-auto pr-1 @xl:mt-5 @xl:overflow-visible @xl:pr-0">
           <div class="flex flex-wrap gap-2">
             <span
               v-for="keyword in entry.card.keywords.slice(0, 4)"
               :key="keyword"
-              class="bg-tint/8 px-3 py-1 text-xs text-ink-soft"
+              class="bg-tint/8 px-3 py-1 text-caption text-ink-soft @xl:rounded-full"
             >
               {{ keyword }}
             </span>
           </div>
 
           <!-- 沒有分組牌義時才顯示開場句；有分組時它與「核心訊息」重複 -->
-          <p v-if="!entry.meaning?.length" class="mt-4 text-sm leading-7 text-ink-soft/85">
+          <p v-if="!entry.meaning?.length" class="mt-4 font-reading text-body leading-[1.85] text-ink-soft">
             {{ entry.interpretation }}
           </p>
 
           <!-- 完整牌義，依小標題分組 -->
-          <div v-if="entry.meaning?.length" class="mt-4 space-y-3">
-            <div v-for="group in entry.meaning" :key="group.heading">
-              <p class="text-xs font-medium uppercase tracking-[0.15em] text-accent">
-                {{ group.heading }}
+          <div v-if="entry.meaning?.length" class="mt-4 space-y-4 @xl:mt-5">
+            <div v-for="group in entry.meaning" :key="group.heading" class="min-w-0">
+              <p class="text-caption font-semibold tracking-[0.15em] text-accent">
+                <span class="mr-1.5" aria-hidden="true">✦</span>{{ group.heading }}
               </p>
-              <ul class="mt-1 space-y-1 text-sm leading-7 text-ink-muted/85">
+              <ul class="mt-1.5 space-y-1 font-reading text-body leading-[1.85] text-ink-soft">
                 <li v-for="line in group.lines" :key="line">{{ line }}</li>
               </ul>
             </div>
           </div>
 
-          <ul v-else class="mt-4 space-y-2 text-sm text-ink-muted">
+          <ul v-else class="mt-4 space-y-2 font-reading text-body leading-[1.85] text-ink-soft">
             <li v-for="highlight in entry.highlights" :key="highlight">{{ highlight }}</li>
           </ul>
         </div>
@@ -440,7 +442,7 @@ function formatSuit(suit: string | null) {
       v-if="narration.status !== 'idle'"
       ref="narrationEl"
       :data-nav="stockMode ? 'AI 股市分析' : 'AI 解讀'"
-      class="border-2 border-accent-hue/15 bg-gradient-to-br from-accent-hue/10 via-tint/5 to-up-hue/10 p-4 sm:p-6"
+      class="border-2 border-accent-hue/15 bg-gradient-to-br from-accent-hue/10 via-tint/5 to-up-hue/10 p-4 sm:rounded-[1.75rem] sm:border sm:border-accent-hue/20 sm:p-8"
       :class="{ 'order-4': stockMode }"
     >
       <!--
@@ -458,10 +460,10 @@ function formatSuit(suit: string | null) {
         @click="narration.status !== 'ready' && toggleNarration()"
       >
         <span class="block min-w-0">
-          <span class="block text-[10px] uppercase tracking-[0.2em] text-ink-muted sm:text-xs sm:tracking-[0.3em]">
+          <span class="block text-caption uppercase tracking-[0.3em] text-ink-muted">
             {{ stockMode ? 'Analysis' : 'Reading' }}
           </span>
-          <span class="mt-2 block text-lg font-semibold text-ink sm:text-xl">
+          <span class="mt-2 block text-title font-semibold text-ink">
             {{ stockMode ? 'AI 股市分析' : '這組牌想說的事' }}
           </span>
         </span>
@@ -535,8 +537,8 @@ function formatSuit(suit: string | null) {
 
         <div
           v-if="narration.text"
-          :class="AI_TABLE_CLASS"
-          class="mt-4 min-w-0 space-y-4 break-words text-body leading-7 text-ink/90 [&_pre]:overflow-x-auto sm:leading-8 [&_h2]:text-subtitle [&_h2]:font-semibold [&_h2]:text-accent [&_h3]:mt-6 [&_h3]:font-semibold [&_h3]:text-ink [&_li]:my-1 [&_ol]:list-decimal [&_ol]:space-y-1 [&_ol]:pl-6 [&_strong]:font-semibold [&_strong]:text-accent [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-6 [&_ul]:marker:text-warn"
+          :class="[AI_TABLE_CLASS, READING_PROSE]"
+          class="mt-4 space-y-4 sm:mt-6 sm:space-y-5"
           v-html="narrationHtml"
         />
 
@@ -672,9 +674,9 @@ function formatSuit(suit: string | null) {
       </div>
     </div>
 
-    <div v-if="!stockMode" data-nav="結語" class="border-2 border-accent-hue/10 bg-gradient-to-r from-accent-hue/10 via-tint/5 to-up-hue/10 p-4 sm:p-5">
-      <p class="text-[10px] uppercase tracking-[0.2em] text-ink-muted sm:text-xs sm:tracking-[0.3em]">Guidance</p>
-      <p class="mt-3 text-sm leading-7 text-ink/85 sm:text-base sm:leading-8">{{ reading.guidance }}</p>
+    <div v-if="!stockMode" data-nav="結語" class="border-2 border-accent-hue/10 bg-gradient-to-r from-accent-hue/10 via-tint/5 to-up-hue/10 p-4 sm:rounded-[1.75rem] sm:border sm:border-accent-hue/20 sm:px-8 sm:py-7">
+      <p class="text-caption uppercase tracking-[0.3em] text-ink-muted"><span class="mr-1.5 text-accent" aria-hidden="true">✦</span>Guidance</p>
+      <p class="mt-3 max-w-[44em] text-body leading-[1.9] text-ink sm:text-subtitle sm:leading-[1.9]">{{ reading.guidance }}</p>
     </div>
 
     <!-- 匯出：放在整頁最下面（股市諮詢用 order 重排過，要排在行情 order-6 後面） -->

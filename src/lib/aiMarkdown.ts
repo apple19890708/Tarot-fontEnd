@@ -36,11 +36,17 @@ const TABLE_WRAP = 'relative overflow-x-auto border-2 border-tint/10'
 // - 每個 ## 一節包成一張卡片；「最後的判斷」用金色外框強調；「位置｜牌名」的標題把位置縮成小字
 // 只改外框與排列，文字仍是 AI 產生的原文
 const CARD_CHIPS = 'flex flex-wrap gap-2'
-const CARD_CHIP = 'border-2 border-accent-hue/30 bg-accent-hue/10 px-2.5 py-0.5 text-caption font-semibold text-accent'
-const INTRO_BOX = 'space-y-2 border-l-4 border-accent-hue/60 bg-accent-hue/5 px-4 py-3 text-ink'
-const SECTION_BOX = 'min-w-0 space-y-3 border-2 border-tint/10 bg-tint/5 px-4 py-4 sm:px-5'
-const FINAL_BOX = 'min-w-0 space-y-3 border-2 border-accent-hue/40 bg-accent-hue/5 px-4 py-4 sm:px-5'
-const HEADING_PLACE = 'mr-2 text-caption font-normal text-ink-muted'
+const CARD_CHIP = 'rounded-full border border-accent-hue/30 bg-accent-hue/10 px-3 py-0.5 text-caption font-medium text-accent'
+// 2026-12-11 桌機閱讀排版（使用者：「排版 字體大小 調的適合跟好閱讀一點，做好設計感現代一點」）：
+// 方框改成圓角淡框；開場的結論在桌機放大一級，是整篇最先要讀到的一句
+const INTRO_BOX = 'space-y-2 rounded-2xl border border-accent-hue/25 bg-accent-hue/5 px-4 py-3 text-ink sm:px-6 sm:py-5 sm:text-subtitle sm:leading-[1.8]'
+const SECTION_BOX = 'min-w-0 space-y-3 rounded-2xl border border-tint/10 bg-tint/5 px-4 py-4 sm:px-6 sm:py-5'
+const FINAL_BOX = 'min-w-0 space-y-3 rounded-2xl border border-accent-hue/40 bg-accent-hue/5 px-4 py-4 sm:px-6 sm:py-5'
+// 「現況｜寶劍六逆」：位置放在牌名上方當小標，牌名才是標題
+const HEADING_PLACE = 'mb-1 block text-caption font-normal tracking-[0.2em] text-accent'
+// 連續的逐張牌小節（標題是「位置｜牌名」）在寬的容器裡排兩欄：每節只有一兩段，單欄排下來一行太長、整頁又拉得很長。
+// 容器寬度看外層的 @container（StepResult、DeckNarration），沒有 @container 時維持單欄
+const CARD_SECTION_GRID = 'grid min-w-0 gap-4 @5xl:grid-cols-2'
 
 function arrangeSections(fragment: DocumentFragment) {
   const nodes = [...fragment.childNodes]
@@ -90,7 +96,16 @@ function arrangeSections(fragment: DocumentFragment) {
     const section = document.createElement('section')
     section.className = title.startsWith('最後的判斷') ? FINAL_BOX : SECTION_BOX
     section.append(heading, ...body)
-    parts.push(section)
+    const isCard = bar > 0 && !title.startsWith('最後的判斷')
+    const last = parts[parts.length - 1]
+    if (isCard && last instanceof HTMLElement && last.dataset.cardGrid) last.append(section)
+    else if (isCard) {
+      const grid = document.createElement('div')
+      grid.className = CARD_SECTION_GRID
+      grid.dataset.cardGrid = '1'
+      grid.append(section)
+      parts.push(grid)
+    } else parts.push(section)
   }
   fragment.replaceChildren(...parts)
 }
@@ -191,6 +206,15 @@ export function keepAnsweredSections(markdown: string, count: number) {
 // - 表格撐滿內容寬度；外框與左右捲在 renderAiMarkdown 包的那層
 // - 字級用 caption、行高收緊：表格是整理過的重點，手機上三欄要放得下（內文的行高 leading-7／8 太鬆）
 // - 第一欄是列標題（位置、情境、面向、期間），不換行；說明欄至少 7em，不會被擠成一字一行
+// 塔羅類的長篇解讀（AI 解讀、追問的回答）共用的內文樣式。
+// 段落與清單用無襯線的閱讀字型、行高 1.9，一行最多約 44 個字（寬螢幕上一行太長很難換行找下一行）；標題維持襯線字
+export const READING_PROSE =
+  'min-w-0 break-words text-body leading-[1.9] text-ink-soft ' +
+  '[&_p]:max-w-[44em] [&_p]:font-reading [&_li]:max-w-[44em] [&_li]:font-reading [&_pre]:overflow-x-auto ' +
+  '[&_h2]:text-subtitle [&_h2]:font-semibold [&_h2]:text-ink [&_h3]:mt-6 [&_h3]:font-semibold [&_h3]:text-ink ' +
+  '[&_li]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:marker:text-warn ' +
+  '[&_strong]:font-semibold [&_strong]:text-accent'
+
 export const AI_TABLE_CLASS =
   '[&_table]:w-full [&_table]:text-caption [&_table]:leading-[1.6] ' +
   '[&_thead]:bg-tint/5 [&_th]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-normal [&_th]:text-ink-muted ' +

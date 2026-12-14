@@ -132,47 +132,47 @@ function positionLabel(index: number) {
 </script>
 
 <template>
-  <div class="min-w-0 space-y-4 rounded-[1.5rem] border border-tint/10 bg-sink/45 p-4 sm:space-y-5 sm:rounded-[1.75rem] sm:p-5">
-    <p class="text-[10px] uppercase tracking-[0.2em] text-ink-muted sm:text-xs sm:tracking-[0.3em]">Combination Analysis</p>
+  <div class="min-w-0 space-y-4 rounded-[1.5rem] border border-tint/10 bg-sink/45 p-4 sm:space-y-7 sm:rounded-[1.75rem] sm:p-8">
+    <p class="text-caption uppercase tracking-[0.3em] text-ink-muted">Combination Analysis</p>
 
     <!-- data-nav：浮動選單「跳到段落」的目標（見 lib/sectionNav.ts），文字和標題一致 -->
 
     <section data-nav="整體在說什麼" data-nav-level="2" class="space-y-3">
-      <h3 class="text-base font-semibold text-ink sm:text-lg">整體在說什麼</h3>
+      <h3 class="text-subtitle font-semibold text-ink">整體在說什麼</h3>
       <div class="flex flex-wrap gap-2">
         <span
           v-for="tag in themeTags"
           :key="tag"
-          class="rounded-full border border-accent-hue/20 bg-accent-hue/10 px-3 py-1 text-xs text-accent"
+          class="rounded-full border border-accent-hue/20 bg-accent-hue/10 px-3 py-1 text-caption text-accent"
         >
           {{ tag }}
         </span>
       </div>
-      <p class="text-sm leading-7 text-ink-soft/85">{{ analysis.theme.text }}</p>
+      <p class="max-w-[44em] font-reading text-body leading-[1.85] text-ink-soft">{{ analysis.theme.text }}</p>
     </section>
 
     <section data-nav="牌面有回答到你的問題嗎" data-nav-level="2" v-if="analysis.question" class="space-y-3">
       <div class="flex items-center gap-2">
-        <h3 class="text-base font-semibold text-ink sm:text-lg">牌面有回答到你的問題嗎</h3>
+        <h3 class="text-subtitle font-semibold text-ink">牌面有回答到你的問題嗎</h3>
         <span
-          class="rounded-full border px-2.5 py-0.5 text-xs"
+          class="rounded-full border px-2.5 py-0.5 text-caption"
           :class="ALIGNMENT_BADGES[analysis.question.alignment]?.style"
         >
           {{ ALIGNMENT_BADGES[analysis.question.alignment]?.label }}
         </span>
       </div>
-      <p class="text-sm leading-7 text-ink-soft/85">{{ analysis.question.text }}</p>
+      <p class="max-w-[44em] font-reading text-body leading-[1.85] text-ink-soft">{{ analysis.question.text }}</p>
     </section>
 
     <section data-nav="這件事有多大" data-nav-level="2" v-if="analysis.weights" class="space-y-3">
-      <h3 class="text-base font-semibold text-ink sm:text-lg">這件事有多大</h3>
+      <h3 class="text-subtitle font-semibold text-ink">這件事有多大</h3>
       <div class="grid min-w-0 gap-3 @lg:grid-cols-2">
         <div
           v-for="meter in weightMeters"
           :key="meter.name"
           class="rounded-2xl border border-tint/10 bg-tint/5 px-4 py-3"
         >
-          <div class="flex items-center justify-between text-sm">
+          <div class="flex items-center justify-between text-body">
             <span class="text-ink-muted">{{ meter.name }}</span>
             <span class="font-medium text-accent">{{ meter.label }}</span>
           </div>
@@ -186,12 +186,12 @@ function positionLabel(index: number) {
           </div>
         </div>
       </div>
-      <p class="text-sm leading-7 text-ink-soft/85">{{ analysis.weights.text }}</p>
+      <p class="max-w-[44em] font-reading text-body leading-[1.85] text-ink-soft">{{ analysis.weights.text }}</p>
     </section>
 
     <section data-nav="各個位置看出什麼" data-nav-level="2" v-if="analysis.positions && analysis.positions.length > 0" class="space-y-3">
-      <h3 class="text-base font-semibold text-ink sm:text-lg">各個位置看出什麼</h3>
-      <ul class="list-disc space-y-1 pl-5 text-sm leading-7 text-ink-soft/85 marker:text-warn">
+      <h3 class="text-subtitle font-semibold text-ink">各個位置看出什麼</h3>
+      <ul class="max-w-[44em] list-disc space-y-1 pl-5 font-reading text-body leading-[1.85] text-ink-soft marker:text-warn">
         <li v-for="finding in analysis.positions" :key="`${finding.type}-${finding.evidence.join('-')}`">
           {{ finding.text }}
         </li>
@@ -199,15 +199,16 @@ function positionLabel(index: number) {
     </section>
 
     <section data-nav="牌跟牌之間的關係" data-nav-level="2" v-if="analysis.pairs.length > 0" class="space-y-3">
-      <h3 class="text-base font-semibold text-ink sm:text-lg">牌跟牌之間的關係</h3>
-      <ul class="space-y-3">
+      <h3 class="text-subtitle font-semibold text-ink">牌跟牌之間的關係</h3>
+      <!-- 寬的容器排兩欄（2026-12-11 桌機閱讀排版）：每組只有一兩句，單欄一行太長 -->
+      <ul class="grid min-w-0 gap-3 @5xl:grid-cols-2">
         <li
           v-for="pair in analysis.pairs"
           :key="`${pair.from}-${pair.to}`"
-          class="rounded-3xl border border-tint/10 bg-tint/5 p-4"
+          class="min-w-0 rounded-2xl border border-tint/10 bg-tint/5 p-4 sm:p-5"
         >
           <!-- 每張縮圖貼著自己的牌名，不要兩張疊在一起看不出誰是誰 -->
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-body text-ink">
             <span class="inline-flex items-center gap-2">
               <img
                 v-if="cardImageUrl(cardAt(pair.from)?.card.image)"
@@ -224,7 +225,7 @@ function positionLabel(index: number) {
               <span class="leading-tight">
                 <span class="font-medium">{{ cardName(pair.from) }}</span>
                 <span v-if="isReversed(pair.from)" class="text-danger/90">逆</span>
-                <span class="ml-1 text-[11px] text-ink-muted">（{{ positionLabel(pair.from) }}）</span>
+                <span class="ml-1 text-caption text-ink-muted">（{{ positionLabel(pair.from) }}）</span>
               </span>
             </span>
 
@@ -246,23 +247,23 @@ function positionLabel(index: number) {
               <span class="leading-tight">
                 <span class="font-medium">{{ cardName(pair.to) }}</span>
                 <span v-if="isReversed(pair.to)" class="text-danger/90">逆</span>
-                <span class="ml-1 text-[11px] text-ink-muted">（{{ positionLabel(pair.to) }}）</span>
+                <span class="ml-1 text-caption text-ink-muted">（{{ positionLabel(pair.to) }}）</span>
               </span>
             </span>
 
-            <span class="rounded-full border px-2.5 py-0.5 text-xs" :class="RELATION_STYLES[pair.relation]">
+            <span class="rounded-full border px-2.5 py-0.5 text-caption" :class="RELATION_STYLES[pair.relation]">
               {{ pair.relationLabel }}
             </span>
           </div>
 
-          <p class="mt-3 text-sm leading-7 text-ink-muted/85">{{ pair.text }}</p>
+          <p class="mt-3 max-w-[44em] font-reading text-body leading-[1.85] text-ink-soft">{{ pair.text }}</p>
         </li>
       </ul>
     </section>
 
     <section data-nav="走到哪個階段" data-nav-level="2" v-if="analysis.numberStage" class="space-y-3">
-      <h3 class="text-base font-semibold text-ink sm:text-lg">走到哪個階段</h3>
-      <p class="text-xs leading-5 text-ink-muted">
+      <h3 class="text-subtitle font-semibold text-ink">走到哪個階段</h3>
+      <p class="text-caption text-ink-muted">
         數字 1 到 10 是一件事從開始到結束的過程；大牌取化簡後的數字，宮廷牌依階級對應。
       </p>
 
@@ -273,11 +274,11 @@ function positionLabel(index: number) {
           <template v-for="(step, i) in stageView.timeline" :key="step.index">
             <span v-if="i > 0" class="text-ink-muted" aria-hidden="true">→</span>
             <div class="min-w-0 rounded-2xl border border-accent-hue/20 bg-accent-hue/5 px-3 py-1.5">
-              <p v-if="step.label" class="text-[10px] text-ink-muted">{{ step.label }}</p>
-              <p class="text-sm text-ink">
-                {{ step.name }}<span class="ml-1 text-xs text-ink-muted">{{ step.mark }}</span>
+              <p v-if="step.label" class="text-caption text-ink-muted">{{ step.label }}</p>
+              <p class="text-body text-ink">
+                {{ step.name }}<span class="ml-1 text-caption text-ink-muted">{{ step.mark }}</span>
               </p>
-              <p class="text-xs text-accent">{{ step.stageLabel }}</p>
+              <p class="text-caption text-accent">{{ step.stageLabel }}</p>
             </div>
           </template>
         </div>
@@ -291,56 +292,56 @@ function positionLabel(index: number) {
               :key="step.index"
               class="min-w-0 rounded-2xl border border-tint/10 bg-tint/5 px-3 py-1.5"
             >
-              <p v-if="step.label" class="text-[10px] text-ink-muted">{{ step.label }}</p>
-              <p class="text-sm text-ink-soft">
-                {{ step.name }}<span class="ml-1 text-xs text-ink-muted">{{ step.mark }}</span>
+              <p v-if="step.label" class="text-caption text-ink-muted">{{ step.label }}</p>
+              <p class="text-body text-ink-soft">
+                {{ step.name }}<span class="ml-1 text-caption text-ink-muted">{{ step.mark }}</span>
               </p>
-              <p class="text-xs text-ink-muted">{{ step.stageLabel }}</p>
+              <p class="text-caption text-ink-muted">{{ step.stageLabel }}</p>
             </div>
           </div>
         </div>
 
-        <p v-if="stageView.summary" class="text-sm leading-7 text-ink-soft/85">{{ stageView.summary }}</p>
+        <p v-if="stageView.summary" class="max-w-[44em] font-reading text-body leading-[1.85] text-ink-soft">{{ stageView.summary }}</p>
       </template>
       <!-- 舊版後端沒有 steps，直接顯示整段文字 -->
-      <p v-else class="text-sm leading-7 text-ink-soft/85">{{ analysis.numberStage.text }}</p>
+      <p v-else class="max-w-[44em] font-reading text-body leading-[1.85] text-ink-soft">{{ analysis.numberStage.text }}</p>
     </section>
 
     <!-- 元素區：數字重複已移到「走到哪個階段」，這裡只講元素與缺少的花色 -->
     <section data-nav="元素" data-nav-level="2" v-if="elementNumberTags.length > 0 || analysis.theme.elementNumberText" class="space-y-3">
-      <h3 class="text-base font-semibold text-ink sm:text-lg">元素</h3>
+      <h3 class="text-subtitle font-semibold text-ink">元素</h3>
       <div v-if="elementNumberTags.length > 0" class="flex flex-wrap gap-2">
         <span
           v-for="tag in elementNumberTags"
           :key="tag"
-          class="rounded-full border border-accent-hue/20 bg-accent-hue/10 px-3 py-1 text-xs text-accent"
+          class="rounded-full border border-accent-hue/20 bg-accent-hue/10 px-3 py-1 text-caption text-accent"
         >
           {{ tag }}
         </span>
       </div>
-      <p v-if="analysis.theme.elementNumberText" class="text-sm leading-7 text-ink-soft/85">
+      <p v-if="analysis.theme.elementNumberText" class="max-w-[44em] font-reading text-body leading-[1.85] text-ink-soft">
         {{ analysis.theme.elementNumberText }}
       </p>
     </section>
 
     <!-- 沒有宮廷牌時後端也會給一句說明，所以有 courtSummary 就要顯示整區 -->
     <section data-nav="宮廷牌的影響" data-nav-level="2" v-if="analysis.courts.length > 0 || analysis.courtSummary" class="space-y-3">
-      <h3 class="text-base font-semibold text-ink sm:text-lg">宮廷牌的影響</h3>
-      <p v-if="analysis.courtSummary" class="text-sm leading-7 text-ink-soft/85">
+      <h3 class="text-subtitle font-semibold text-ink">宮廷牌的影響</h3>
+      <p v-if="analysis.courtSummary" class="max-w-[44em] font-reading text-body leading-[1.85] text-ink-soft">
         {{ analysis.courtSummary }}
       </p>
-      <ul v-if="analysis.courts.length > 0" class="space-y-2 text-sm leading-7 text-ink-soft/85">
+      <ul v-if="analysis.courts.length > 0" class="max-w-[44em] space-y-2 font-reading text-body leading-[1.85] text-ink-soft">
         <li v-for="court in analysis.courts" :key="court.index">{{ court.text }}</li>
       </ul>
     </section>
 
     <section data-nav="互相矛盾、還不明朗的地方" data-nav-level="2" v-if="notes.length > 0" class="space-y-3">
-      <h3 class="text-base font-semibold text-ink sm:text-lg">互相矛盾、還不明朗的地方</h3>
+      <h3 class="text-subtitle font-semibold text-ink">互相矛盾、還不明朗的地方</h3>
       <ul class="space-y-2">
         <li
           v-for="(note, index) in notes"
           :key="`${note.type}-${index}`"
-          class="rounded-2xl border border-dashed border-tint/15 bg-sink/15 px-4 py-2 text-sm leading-7 text-ink-muted"
+          class="max-w-[52em] rounded-2xl border border-dashed border-tint/15 bg-sink/15 px-4 py-2.5 font-reading text-body leading-[1.85] text-ink-soft"
         >
           {{ note.text }}
         </li>

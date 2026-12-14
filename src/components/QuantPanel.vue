@@ -202,9 +202,9 @@ const directionUnreliable = computed(() => props.cards.length < TOO_FEW_FOR_DIRE
 </script>
 
 <template>
-  <div class="min-w-0 space-y-4 rounded-[1.5rem] border border-tint/10 bg-sink/45 p-4 sm:space-y-5 sm:rounded-[1.75rem] sm:p-5">
+  <div class="min-w-0 space-y-4 rounded-[1.5rem] border border-tint/10 bg-sink/45 p-4 sm:space-y-7 sm:rounded-[1.75rem] sm:p-8">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <p class="text-[10px] uppercase tracking-[0.2em] text-ink-muted sm:text-xs sm:tracking-[0.3em]">Direction Analysis</p>
+      <p class="text-caption uppercase tracking-[0.3em] text-ink-muted">Direction Analysis</p>
       <span class="rounded-full border border-tint/10 bg-tint/5 px-3 py-1 text-xs text-ink-muted">
         {{ quant.domainLabel }}{{ quant.domainResolvedFrom === 'user' ? '（你指定）' : '' }}
       </span>
@@ -213,7 +213,7 @@ const directionUnreliable = computed(() => props.cards.length < TOO_FEW_FOR_DIRE
     <!-- 指向儀表：只給分級與指針位置，不顯示分數 -->
     <section class="space-y-3">
       <div class="flex items-center gap-3">
-        <h3 class="text-base font-semibold text-ink sm:text-lg">整體看起來</h3>
+        <h3 class="text-subtitle font-semibold text-ink">整體看起來</h3>
         <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium sm:px-3 sm:py-1 sm:text-sm" :class="DIRECTION_STYLES[quant.direction]">
           {{ quant.directionLabel }}
         </span>
@@ -227,30 +227,30 @@ const directionUnreliable = computed(() => props.cards.length < TOO_FEW_FOR_DIRE
             :style="{ left: `${pointerPercent}%` }"
           />
         </div>
-        <div class="mt-2 flex justify-between text-xs text-ink-muted">
+        <div class="mt-2 flex justify-between text-caption text-ink-muted">
           <span>不順</span>
           <span>參半</span>
           <span>順利</span>
         </div>
         <!-- 牌數少的時候這根指針幾乎必然落在中間，講清楚免得被當成結論 -->
-        <p v-if="directionUnreliable" class="mt-2 text-xs leading-5 text-ink-muted">
+        <p v-if="directionUnreliable" class="mt-2 text-caption text-ink-muted">
           這次只有 {{ cards.length }} 張牌，這根指針很容易停在中間，參考就好。
         </p>
       </div>
 
       <!-- confidenceLow 的提醒句已在 quant.text 結尾（後端產生），這裡不再另外顯示一次 -->
-      <p class="text-sm leading-7 text-ink-soft/85">{{ quant.text }}</p>
+      <p class="max-w-[44em] font-reading text-body leading-[1.85] text-ink-soft">{{ quant.text }}</p>
     </section>
 
     <!-- 四軸能量 -->
     <section class="space-y-2">
-      <h3 class="text-base font-semibold text-ink sm:text-lg">這次的重心落在哪</h3>
-      <p class="text-xs text-ink-muted">牌面的能量集中在哪些面向（只看分布，不代表好壞）</p>
+      <h3 class="text-subtitle font-semibold text-ink">這次的重心落在哪</h3>
+      <p class="text-caption text-ink-muted">牌面的能量集中在哪些面向（只看分布，不代表好壞）</p>
       <div class="relative h-56 w-full min-w-0">
         <Radar :data="radarData" :options="radarOptions" />
       </div>
       <!-- 圖的刻度會跟著峰值縮放，形狀容易看起來比實際集中，用文字補上實際程度 -->
-      <p v-if="mainAxes.length > 0 || focusLabel" class="text-center text-xs text-ink-muted">
+      <p v-if="mainAxes.length > 0 || focusLabel" class="text-center text-caption text-ink-muted">
         <template v-if="mainAxes.length > 0">
           主軸：<span class="text-accent">{{ mainAxes.join('、') }}</span>
         </template>
@@ -273,7 +273,7 @@ const directionUnreliable = computed(() => props.cards.length < TOO_FEW_FOR_DIRE
           <span class="text-ink-muted">{{ meter.name }}</span>
           <span class="font-medium text-accent">{{ meter.labels[meter.level - 1] }}</span>
         </div>
-        <p class="mt-0.5 text-xs leading-5 text-ink-muted">{{ meter.hint }}</p>
+        <p class="mt-0.5 text-caption text-ink-muted">{{ meter.hint }}</p>
         <div class="mt-2 flex gap-1.5">
           <span
             v-for="step in 3"
@@ -286,30 +286,31 @@ const directionUnreliable = computed(() => props.cards.length < TOO_FEW_FOR_DIRE
     </section>
 
     <!-- 貢獻排行 -->
-    <section v-if="topContributions.length > 0" class="space-y-2">
-      <h3 class="text-base font-semibold text-ink sm:text-lg">每張牌往哪邊拉</h3>
+    <!-- 長條在寬螢幕不撐滿整列：拉得太長時左右兩端的字和長條對不起來（2026-12-11 桌機閱讀排版） -->
+    <section v-if="topContributions.length > 0" class="max-w-4xl space-y-2">
+      <h3 class="text-subtitle font-semibold text-ink">每張牌往哪邊拉</h3>
       <!-- share 是除以總和後的佔比，再弱的組合也一定有長條，要講清楚免得和「幫得上忙的」那格對不上 -->
-      <p class="text-xs leading-5 text-ink-muted">
+      <p class="text-caption text-ink-muted">
         長條越長，這張牌對結果的影響越大。顏色淡的是逆位，力道比較弱。
       </p>
       <!-- 刻度：和指針用同一組「不順／順利」 -->
-      <div class="flex items-center gap-2 text-[10px] text-ink-muted sm:gap-3 sm:text-xs">
-        <span class="w-20 flex-shrink-0 sm:w-28" />
+      <div class="flex items-center gap-2 text-caption text-ink-muted sm:gap-3">
+        <span class="w-[6.5em] flex-shrink-0" />
         <span class="flex flex-1 justify-between">
           <span class="text-danger">← 往不順</span>
           <span class="text-down-ink">往順利 →</span>
         </span>
-        <span class="w-12 flex-shrink-0 sm:w-16" />
+        <span class="w-[4.5em] flex-shrink-0" />
       </div>
       <ul class="space-y-2">
         <li
           v-for="item in topContributions"
           :key="item.index"
-          class="flex items-center gap-2 text-xs sm:gap-3 sm:text-sm"
+          class="flex items-center gap-2 text-caption sm:gap-3 sm:text-body"
         >
-          <span class="flex w-20 flex-shrink-0 items-baseline gap-1 sm:w-28">
+          <span class="flex w-[6.5em] flex-shrink-0 items-baseline gap-1">
             <span class="truncate text-ink-soft">{{ cardName(item.index) }}</span>
-            <span v-if="isReversed(item.index)" class="flex-shrink-0 text-[10px] text-ink-muted">逆位</span>
+            <span v-if="isReversed(item.index)" class="flex-shrink-0 text-caption text-ink-muted">逆位</span>
           </span>
           <!-- 中線為 0，向右往順利、向左往不順 -->
           <span class="relative h-2 flex-1 rounded-full bg-tint/5">
@@ -324,7 +325,7 @@ const directionUnreliable = computed(() => props.cards.length < TOO_FEW_FOR_DIRE
               "
             />
           </span>
-          <span class="w-12 flex-shrink-0 text-right text-[10px] sm:w-16 sm:text-xs" :class="shareStyle(item)">
+          <span class="w-[4.5em] flex-shrink-0 whitespace-nowrap text-right text-caption" :class="shareStyle(item)">
             {{ shareLabel(item) }}
           </span>
         </li>
