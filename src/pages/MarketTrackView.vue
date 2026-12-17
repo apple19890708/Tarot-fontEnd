@@ -175,7 +175,7 @@ function onTabKeydown(event: KeyboardEvent, index: number) {
       </div>
 
       <!-- KeepAlive：切換分頁不重新載入，填到一半的表單也還在。不留邊：內容直接貼著側邊欄與頁首（2026-12-10 使用者要求「不要間隙」） -->
-      <div :id="`market-panel-${activeTab}`" role="tabpanel" :aria-labelledby="`market-tab-${activeTab}`" class="min-h-dvh min-w-0 bg-surface lg:min-h-0 lg:flex-1 lg:self-stretch">
+      <div :id="`market-panel-${activeTab}`" role="tabpanel" :aria-labelledby="`market-tab-${activeTab}`" class="min-h-dvh min-w-0 bg-surface pb-corner lg:min-h-0 lg:flex-1 lg:self-stretch">
         <KeepAlive>
           <MarketWatchlist v-if="activeTab === 'watch'" @alert="openAlertFor" />
           <MarketOverview v-else-if="activeTab === 'overview'" />

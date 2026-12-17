@@ -925,7 +925,7 @@ const INPUT_CLASS =
                   清單（{{ groupNamesOf(item) || '未分類' }}）
                 </summary>
                 <!-- 可以勾好幾個；全部取消就是未分類 -->
-                <div class="absolute left-0 top-full z-20 mt-1 flex min-w-[10rem] flex-col border-2 border-tint/15 bg-surface py-1 shadow-xl shadow-shade">
+                <div class="absolute left-0 top-full z-[41] mt-1 flex min-w-[10rem] flex-col border-2 border-tint/15 bg-surface py-1 shadow-xl shadow-shade">
                   <CheckboxField
                     v-for="option in groups"
                     :key="option.id"

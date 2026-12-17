@@ -145,7 +145,7 @@ onBeforeUnmount(clearPending)
     <ul
       v-if="open && query.trim() && (results.length || status !== 'idle')"
       role="listbox"
-      class="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-y-auto border-2 border-tint/15 bg-surface py-1 shadow-xl shadow-shade"
+      class="absolute left-0 right-0 top-full z-[41] mt-1 max-h-72 overflow-y-auto border-2 border-tint/15 bg-surface py-1 shadow-xl shadow-shade"
     >
       <li v-if="status === 'loading' && results.length === 0" class="px-3 py-2 text-body text-ink-muted">搜尋中…</li>
       <li v-else-if="status === 'error'" class="px-3 py-2 text-body text-danger">搜尋暫時失敗，可以直接按新增讓系統判斷。</li>

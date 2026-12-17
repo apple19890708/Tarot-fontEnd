@@ -184,7 +184,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown)
       <ul
         v-show="open"
         ref="listRef"
-        class="absolute left-0 right-0 top-full z-30 mt-2 max-h-64 overflow-y-auto"
+        class="absolute left-0 right-0 top-full z-[41] mt-2 max-h-64 overflow-y-auto"
         :class="style.list"
         role="listbox"
         :aria-labelledby="labelId"

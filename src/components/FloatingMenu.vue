@@ -109,8 +109,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- z-20 低於手機導覽選單（z-30），選單展開時會蓋過它；位置沿用原本的牌面開關 -->
-  <div ref="rootEl" class="fixed right-4 top-20 z-20 md:right-8">
+  <!-- 平常 z-20，低於頂欄的選單（z-[45]）；自己展開時升到 z-[41]，段落很多、畫面矮時選單會一路長到右下角，
+       要蓋過小助手、回到頂端按鈕（z-40）。位置沿用原本的牌面開關 -->
+  <div ref="rootEl" class="fixed right-4 top-20 md:right-8" :class="open ? 'z-[41]' : 'z-20'">
     <button
       ref="buttonEl"
       type="button"

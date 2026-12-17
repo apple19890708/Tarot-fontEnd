@@ -17,6 +17,8 @@ function toTop() {
 
 onMounted(() => {
   update()
+  // 頁尾替這顆（和它下面的小助手）留位置，見 style.css 的 pb-corner
+  document.documentElement.toggleAttribute('data-corner-top', true)
   // 捲動事件很密集，用 passive 讓瀏覽器不必等這裡處理完才捲
   window.addEventListener('scroll', update, { passive: true })
   // 轉向或視窗改變時畫面高度會變，門檻要重算
@@ -24,6 +26,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  document.documentElement.removeAttribute('data-corner-top')
   window.removeEventListener('scroll', update)
   window.removeEventListener('resize', update)
 })

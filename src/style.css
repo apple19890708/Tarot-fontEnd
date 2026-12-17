@@ -18,6 +18,33 @@
    觸控目標在這之外一律 44px（ui-check「矮的螢幕也是手機」），例如 min-h-[44px] desk:min-h-8。條件和 panel-float 相同 */
 @custom-variant desk (@media (min-width: 640px) and (min-height: 501px));
 
+/* 頁尾替右下角的浮動按鈕留位置（2026-12-17）：捲到最底時，最後一個按鈕不能被小助手、回到頂端蓋住，
+   而且已經沒辦法再往下捲，使用者避不開（例：首頁的「下一步：抽牌」右側被蓋住）。
+   高度＝按鈕頂端離畫面底部的距離＋1rem；按鈕的位置改了這裡要一起改。
+   按鈕元件掛上時在 <html> 標 data-corner-assistant（AssistantLauncher）、data-corner-top（BackToTop，疊在小助手上面）。
+   和 p-5 這類一起用時，斷點版也要寫：p-3 sm:p-5 pb-corner sm:pb-corner */
+@utility pb-corner {
+  padding-bottom: max(1.25rem, var(--corner-space, 0px));
+}
+html[data-corner-assistant] {
+  --corner-space: 5rem;
+}
+html[data-corner-top] {
+  --corner-space: 9rem;
+}
+@media (min-width: 48rem) {
+  html[data-corner-assistant] {
+    --corner-space: 6rem;
+  }
+  html[data-corner-top] {
+    --corner-space: 10rem;
+  }
+}
+/* 剛好一個畫面高的版面（手冊的書本模式）不留，留了反而多出一段要捲 */
+main:has([data-no-corner]) {
+  --corner-space: 0px;
+}
+
 @theme {
   --font-pixel: 'Fusion Pixel', 'Noto Serif TC', monospace;
   /* 長段落的對話文字（AI 小助手）：無襯線字在窄欄裡比襯線字好讀。不另外下載字型，用系統內建的 */
@@ -332,7 +359,8 @@ body::after {
   position: fixed;
   inset: auto;
   pointer-events: none;
-  z-index: 0;
+  /* 墊在最底：比像素夜景（PixelWorld 的 -z-10）更低，#app 才不用靠自己的 z-index 蓋過它（見下面 #app） */
+  z-index: -20;
   filter: blur(18px);
 }
 
@@ -365,9 +393,11 @@ body::after {
   }
 }
 
+/* 不要給 #app z-index（也不要 transform、filter、isolation）：那會讓整個 App 自成一層，裡面的 z-50 對外只等於 #app 那個數字，
+   永遠輸給用 Teleport 掛在 body 的按鈕（小助手、回到頂端 z-40）。
+   原本是 z-index: 1，手機的通知面板因此被小助手按鈕蓋住（2026-12-17 使用者回報）。層級表在 ui-check「層級要排過一次」 */
 #app {
   position: relative;
-  z-index: 1;
   min-height: 100vh;
 }
 

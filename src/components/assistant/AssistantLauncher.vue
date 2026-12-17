@@ -3,9 +3,10 @@
 // - 登入後才出現（訪客不能用）；登入、註冊、重設密碼這類頁面（meta.guest／hidden 且不用登入）、管理頁、歷史頁本身不出現
 // - 位置：手機 bottom-4 right-4、md 以上 bottom-8 right-8；「回到頂端」（BackToTop）疊在它上面（bottom-20／md:bottom-24），不互相蓋住。
 //   學習手冊的目錄、書籤在左下，不會碰到
+// - 層級 z-40：任何打開的東西（下拉、選單、通知、抽屜、彈窗）都要高過它（層級表在 ui-check「層級要排過一次」）
 // - 視窗本身（AssistantPanel）第一次打開才載入，首頁的 JS 不會變大；打開過就一直掛著（收合只是藏起來），捲動位置與輸入框的字都留著
 // - 收合時回答完成：按鈕右上角小紅點；正在產生：按鈕下方一條會動的線
-import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { isLoggedIn } from '../../lib/auth'
@@ -29,10 +30,17 @@ watch(
   { immediate: true },
 )
 
-// 不該出現的頁面（例如進了歷史頁、登出）就收合
-watch(visible, (show) => {
-  if (!show) closeAssistant()
-})
+// 不該出現的頁面（例如進了歷史頁、登出）就收合。
+// 有按鈕的頁面在 <html> 標 data-corner-assistant，頁尾替它留位置（style.css 的 pb-corner），捲到底時不蓋住最後一個按鈕
+watch(
+  visible,
+  (show) => {
+    if (!show) closeAssistant()
+    document.documentElement.toggleAttribute('data-corner-assistant', show)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => document.documentElement.removeAttribute('data-corner-assistant'))
 
 const mounted = ref(false)
 const button = ref<HTMLButtonElement | null>(null)

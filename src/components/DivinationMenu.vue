@@ -107,7 +107,7 @@ const ITEM = 'flex w-full items-center gap-2 px-4 py-2 text-left font-pixel text
         v-if="open"
         id="divination-menu"
         ref="panelEl"
-        class="absolute right-0 top-[calc(100%+0.5rem)] z-30 w-36 border-2 border-frame bg-surface py-1.5 shadow-[4px_4px_0_var(--c-shade)]"
+        class="absolute right-0 top-[calc(100%+0.5rem)] z-[45] w-36 border-2 border-frame bg-surface py-1.5 shadow-[4px_4px_0_var(--c-shade)]"
         role="menu"
         aria-label="占卜"
       >

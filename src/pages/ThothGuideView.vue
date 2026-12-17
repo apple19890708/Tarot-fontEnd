@@ -886,7 +886,8 @@ const SIDE_TAB_TOP = ['top-8', 'top-[6.75rem]', 'top-[11.5rem]']
 </script>
 
 <template>
-  <div class="mx-auto flex w-full min-w-0 max-w-[96rem] flex-col py-2 xl:px-16">
+  <!-- data-no-corner：書本模式剛好一個畫面高，頁尾不替浮動按鈕留位置（按鈕落在書的外框，沒有蓋到翻頁鈕），留了反而要捲 -->
+  <div class="mx-auto flex w-full min-w-0 max-w-[96rem] flex-col py-2 xl:px-16" :data-no-corner="bookMode || undefined">
     <!-- 章節書籤：插在書的上緣，選中的那一章和書頁同色 -->
     <nav aria-label="章節" class="min-w-0 px-2 sm:px-4">
       <ol ref="tabs" class="relative flex gap-1 overflow-x-auto [scrollbar-width:thin]">

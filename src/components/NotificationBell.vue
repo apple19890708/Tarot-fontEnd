@@ -93,9 +93,10 @@ onBeforeUnmount(() => {
       </span>
     </button>
 
-    <!-- 手機：底部彈窗，背景壓暗；點背景關（背景在 rootEl 裡，點外面的判斷抓不到，所以自己接 click） -->
+    <!-- 手機：底部彈窗，背景壓暗；點背景關（背景在 rootEl 裡，點外面的判斷抓不到，所以自己接 click）。
+         背景和面板同一層（z-50，面板在後面所以疊在上面）：要連小助手、回到頂端按鈕（z-40）一起壓暗，不然它們還亮著、按得到 -->
     <Transition enter-active-class="transition-opacity duration-200 motion-reduce:transition-none" enter-from-class="opacity-0" leave-active-class="transition-opacity duration-150 motion-reduce:transition-none" leave-to-class="opacity-0">
-      <div v-if="open && !wide" class="fixed inset-0 z-40 bg-sink/50" aria-hidden="true" @click="close(true)" />
+      <div v-if="open && !wide" class="fixed inset-0 z-50 bg-sink/50" aria-hidden="true" @click="close(true)" />
     </Transition>
 
     <Transition

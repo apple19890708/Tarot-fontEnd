@@ -107,7 +107,7 @@ const NAV =
 
         <div
           v-if="open === field"
-          class="absolute top-full z-30 mt-1 w-64 max-w-[calc(100vw-2rem)] border-2 border-frame bg-surface p-2 shadow-[4px_4px_0_var(--c-shade)]"
+          class="absolute top-full z-[41] mt-1 w-64 max-w-[calc(100vw-2rem)] border-2 border-frame bg-surface p-2 shadow-[4px_4px_0_var(--c-shade)]"
           :class="field === 'start' ? 'left-0' : 'right-0'"
           role="dialog"
           :aria-label="field === 'start' ? '選擇起始月份' : '選擇結束月份'"

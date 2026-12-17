@@ -477,7 +477,7 @@ onMounted(async () => {
         裡面墊一塊深黑藍的內頁，內容和首頁結果頁共用元件，維持原本的深底淺字
         （之前用反轉濾鏡把內容變成淺底深字，使用者偏好內頁維持深色，已拿掉）
       -->
-      <section class="min-w-0 flex-1 self-stretch bg-[#f1e7cf] [background-image:var(--pixel-washi)] [background-size:192px_192px] [image-rendering:pixelated] p-3 sm:p-5">
+      <section class="min-w-0 flex-1 self-stretch bg-[#f1e7cf] [background-image:var(--pixel-washi)] [background-size:192px_192px] [image-rendering:pixelated] p-3 pb-corner sm:p-5 sm:pb-corner">
         <div class="space-y-4 border-2 border-frame bg-surface p-3 [image-rendering:auto] sm:p-5">
         <button
           v-if="isListLoaded && !isEmpty"

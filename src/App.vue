@@ -265,12 +265,13 @@ router.isReady().then(() => {
 		<!-- 每日一牌：每天第一次打開網站時跳出 -->
 		<DailyCardDialog v-if="dailyOpen" :logged-in="isLoggedIn" @close="dailyOpen = false" />
 
-		<!-- 過場中先隱形（版面照占位，淡入時不會跳動），播完再用 0.3 秒淡入 -->
+		<!-- 過場中先隱形（版面照占位，淡入時不會跳動），播完再用 0.3 秒淡入。
+		     pb-corner：頁尾替右下角的浮動按鈕留位置；meta.bleed 的頁面（紀錄、股市追蹤）留在自己的內容欄裡，側欄才不會短一截 -->
 		<main
 			class="w-full min-w-0 transition-opacity duration-300 ease-out motion-reduce:transition-none"
 			:class="[
 				contentHidden ? 'invisible opacity-0' : 'opacity-100',
-				route.meta?.fill ? 'min-h-0' : route.meta?.bleed ? '' : ['mx-auto px-4 py-3 sm:p-5', route.meta?.wide ? 'max-w-[1600px]' : 'max-w-7xl'],
+				route.meta?.fill ? 'min-h-0' : route.meta?.bleed ? '' : ['mx-auto px-4 py-3 sm:p-5 pb-corner sm:pb-corner', route.meta?.wide ? 'max-w-[1600px]' : 'max-w-7xl'],
 			]"
 		>
 			<router-view />

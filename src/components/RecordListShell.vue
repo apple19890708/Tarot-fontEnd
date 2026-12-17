@@ -60,10 +60,11 @@ onBeforeUnmount(() => {
   <!--
     收合時寬度用 transition 縮放（右欄是 flex-1，會跟著平順變寬），內容則先淡出再換成窄欄；
     展開的內容固定寬度，縮放途中被裁掉而不是擠成一團。
-    手機一直掛著，關閉時移到畫面左外側並隱藏，打開時從左邊滑入；lg 以上的 class 把這些全部蓋回來
+    手機一直掛著，關閉時移到畫面左外側並隱藏，打開時從左邊滑入；lg 以上的 class 把這些全部蓋回來。
+    z-[41]：滿版清單要蓋過右下角的浮動按鈕（小助手、回到頂端 z-40，掛在 body、同數字時它們在上面）
   -->
   <aside
-    class="fixed inset-0 z-40 flex flex-col bg-surface p-5 lg:border-r-2 lg:border-frame transition-[translate,opacity,visibility] duration-300 ease-out motion-reduce:transition-none lg:sticky lg:inset-auto lg:top-0 lg:z-auto lg:visible lg:h-dvh lg:shrink-0 lg:translate-x-0 lg:overflow-hidden lg:opacity-100 lg:backdrop-blur-none lg:transition-[width,padding] lg:pointer-events-auto"
+    class="fixed inset-0 z-[41] flex flex-col bg-surface p-5 lg:border-r-2 lg:border-frame transition-[translate,opacity,visibility] duration-300 ease-out motion-reduce:transition-none lg:sticky lg:inset-auto lg:top-0 lg:z-auto lg:visible lg:h-dvh lg:shrink-0 lg:translate-x-0 lg:overflow-hidden lg:opacity-100 lg:backdrop-blur-none lg:transition-[width,padding] lg:pointer-events-auto"
     :class="[
       open ? 'visible translate-x-0 opacity-100' : 'pointer-events-none invisible -translate-x-full opacity-0',
       showRail ? 'lg:w-14 lg:p-2' : 'lg:w-72 lg:py-4 lg:pl-2 lg:pr-0',
