@@ -2,6 +2,7 @@
 import { gsap } from 'gsap'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { fanCardLift, fanIndexAt, fanIndexByAngle, NEIGHBOR_RANGE, type FanGeometry } from '../lib/fanHit'
 import { motionDuration, prefersReducedMotion, type CardPose } from '../lib/motion'
 import type { FanPhase } from '../types'
 
@@ -24,12 +25,6 @@ const emit = defineEmits<{ pick: [index: number]; phase: [value: FanPhase] }>()
 
 // 扇形展開的總角度。半徑由 --fan-r 控制，在不同斷點給不同值（見 template）
 const FAN_ANGLE = 116
-
-// 指到的牌抬起的高度與放大倍率；左右鄰牌依距離遞減抬起並往兩旁讓開
-const LIFT_PX = 26
-const HOVER_SCALE = 1.12
-const NEIGHBOR_RANGE = 3
-const NEIGHBOR_PUSH_PX = 6
 
 // 洗牌只用少量代表牌示意；78 張一起動容易卡頓，也看不出動作
 const PROXY_COUNT = 10
@@ -86,12 +81,18 @@ let lastPointerType = 'mouse'
 // 觸控按住滑動預覽：手指按下到放開之間的狀態
 const SCRUB_THRESHOLD_PX = 8
 let touchGesture: {
-  // 按下前已經抬起的牌；放開時若是點在它身上才算確認抽出
-  armedBefore: number | null
+  // 按下的當下就決定：按在已經抬起的牌上，放開時要抽出的就是這張；不是就是 null。
+  // 不能等放開再用 armedIndex 判斷，那時它已經換成剛按到的牌了
+  confirm: number | null
+  // 按在牌堆的空白處（放開時把抬起的牌收回去）
+  blank: boolean
   startX: number
   startY: number
   moved: boolean
 } | null = null
+// 手指最後讓牌抬起的位置。點在牌的下半部時，牌抬起後會離開手指底下、露出鄰牌，
+// 原地再點一次仍然是要抽剛才那張
+let armedPoint: { x: number; y: number } | null = null
 
 let ctx: gsap.Context | null = null
 let activeTimeline: gsap.core.Timeline | null = null
@@ -112,6 +113,7 @@ function runTimeline(build: (tl: gsap.core.Timeline) => void, onComplete: () => 
 function resetPointer() {
   hoverIndex.value = null
   armedIndex.value = null
+  armedPoint = null
 }
 
 // 代表牌疊成整齊一落的狀態（洗牌每一輪的起點，也是切牌前收攏的終點）
@@ -335,44 +337,40 @@ function fanRadius() {
   return Number.parseFloat(getComputedStyle(el).getPropertyValue('--fan-r')) || 0
 }
 
-function indexFromPointer(clientX: number, clientY: number): number | null {
+// 換成以扇形圓心為原點的座標。圓心：扇形水平中央、牌頂往下 --fan-r 的位置（牌的 transform-origin）
+function toFan(clientX: number, clientY: number): { x: number; y: number; fan: FanGeometry } | null {
   const el = fanEl.value
   const first = slotEls[0]
-  const count = visible.value.length
-  if (!el || !first || count === 0) {
+  if (!el || !first || visible.value.length === 0) {
     return null
   }
   const rect = el.getBoundingClientRect()
   const radius = fanRadius()
-  // 圓心：扇形水平中央、牌頂往下 --fan-r 的位置（牌的 transform-origin）
-  const cx = rect.left + rect.width / 2
-  const cy = rect.top + first.offsetTop + radius
-  const dx = clientX - cx
-  const dy = clientY - cy
-  const distance = Math.hypot(dx, dy)
-  const cardHeight = first.offsetHeight
-  // 只在牌所在的環帶上才算指到。
-  // 被指到的牌會沿自己的軸向往外移 LIFT_PX 再放大，牌頂會跑到 radius + LIFT_PX 之外，
-  // 外緣要連那一段一起算進來，否則點在抬起那張牌的上半部會被當成沒點到牌。
-  const outerEdge = radius + LIFT_PX + (cardHeight * (HOVER_SCALE - 1)) / 2
-  if (distance < radius - cardHeight || distance > outerEdge) {
-    return null
+  return {
+    x: clientX - (rect.left + rect.width / 2),
+    y: clientY - (rect.top + first.offsetTop + radius),
+    fan: { radius, cardWidth: first.offsetWidth, cardHeight: first.offsetHeight, angles: angles.value },
   }
-  const angle = (Math.atan2(dx, -dy) * 180) / Math.PI
-  // 半張牌寬在這個半徑上對應的角度（越靠近圓心，同樣的寬度角度越大）
-  const halfWidth = (Math.atan(first.offsetWidth / 2 / distance) * 180) / Math.PI
-  const firstEdge = (angles.value[0] ?? 0) - halfWidth
-  const lastEdge = (angles.value[count - 1] ?? 0) + halfWidth
-  if (angle < firstEdge || angle > lastEdge) {
-    return null
+}
+
+// 移動時（滑鼠、手指滑動）用角度找
+function indexFromPointer(clientX: number, clientY: number): number | null {
+  const point = toFan(clientX, clientY)
+  return point && fanIndexByAngle(point.x, point.y, point.fan)
+}
+
+// 手指點下去時用看到的牌找；原地再點一次算同一張
+function indexFromTap(clientX: number, clientY: number): number | null {
+  const armed = armedIndex.value
+  if (
+    armed !== null &&
+    armedPoint &&
+    Math.hypot(clientX - armedPoint.x, clientY - armedPoint.y) <= SCRUB_THRESHOLD_PX
+  ) {
+    return armed
   }
-  if (count === 1) {
-    return 0
-  }
-  // 後面的牌疊在前面的牌上，每張露出來的是「自己的左緣到下一張的左緣」那一條，
-  // 不是以牌的中心為準；最上面那張完整露出，所以超過範圍的都算它
-  const step = FAN_ANGLE / (count - 1)
-  return Math.min(count - 1, Math.floor((angle - firstEdge) / step))
+  const point = toFan(clientX, clientY)
+  return point && fanIndexAt(point.x, point.y, armed, point.fan)
 }
 
 // 依目前指到的牌，更新附近牌面的抬起與讓位；只動受影響的那幾張
@@ -393,20 +391,7 @@ function applyHover(next: number | null, previous: number | null) {
     if (!face) {
       return
     }
-    let y = 0
-    let x = 0
-    let scale = 1
-    if (next !== null) {
-      const distance = Math.abs(position - next)
-      if (distance === 0) {
-        y = -LIFT_PX
-        scale = HOVER_SCALE
-      } else if (distance <= NEIGHBOR_RANGE) {
-        const weight = (NEIGHBOR_RANGE + 1 - distance) / (NEIGHBOR_RANGE + 1)
-        y = -LIFT_PX * 0.45 * weight
-        x = Math.sign(position - next) * NEIGHBOR_PUSH_PX * weight * 2
-      }
-    }
+    const { x, y, scale } = fanCardLift(position, next)
     gsap.to(face, { x, y, scale, duration: motionDuration(0.22), ease: 'steps(5)', overwrite: 'auto' })
   })
 }
@@ -424,9 +409,10 @@ function isPickable(position: number) {
 }
 
 // 觸控預覽某張牌：抬起並讓鄰牌讓開，效果與滑鼠 hover 相同
-function previewTouch(position: number) {
+function previewTouch(position: number, event: PointerEvent) {
   armedIndex.value = position
   hoverIndex.value = position
+  armedPoint = { x: event.clientX, y: event.clientY }
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -446,8 +432,9 @@ function onPointerMove(event: PointerEvent) {
   if (distance > SCRUB_THRESHOLD_PX) {
     touchGesture.moved = true
   }
-  if (touchGesture.moved && position !== null && position !== armedIndex.value) {
-    previewTouch(position)
+  // 同一張也要更新位置：放開後在停下的地方再點一次，抽的就是這張
+  if (touchGesture.moved && position !== null) {
+    previewTouch(position, event)
   }
 }
 
@@ -456,15 +443,13 @@ function onPointerDown(event: PointerEvent) {
   if (event.pointerType === 'mouse' || phase.value !== 'ready') {
     return
   }
-  const armedBefore = armedIndex.value
-  touchGesture = { armedBefore, startX: event.clientX, startY: event.clientY, moved: false }
+  const armed = armedIndex.value
+  const position = indexFromTap(event.clientX, event.clientY)
   // 按在已抬起的牌上先不換預覽，放開時才知道是確認還是開始滑動
-  if (armedBefore !== null && hitsArmedCard(event.clientX, event.clientY)) {
-    return
-  }
-  const position = indexFromPointer(event.clientX, event.clientY)
-  if (position !== null) {
-    previewTouch(position)
+  const confirm = position !== null && position === armed ? armed : null
+  touchGesture = { confirm, blank: position === null, startX: event.clientX, startY: event.clientY, moved: false }
+  if (position !== null && confirm === null) {
+    previewTouch(position, event)
   }
 }
 
@@ -475,20 +460,11 @@ function onPointerUp(event: PointerEvent) {
   if (!gesture || event.pointerType === 'mouse' || phase.value !== 'ready' || gesture.moved) {
     return
   }
-  const position = indexFromPointer(event.clientX, event.clientY)
-  const armed = gesture.armedBefore
-  // 點在抬起的牌上才確認抽出；抬起的牌凸出扇形、又和鄰牌只差幾度，
-  // 所以用它實際的範圍判斷，不要求再精準命中同一張的角度
-  if (armed !== null && (position === armed || hitsArmedCard(event.clientX, event.clientY))) {
-    if (isPickable(armed)) {
-      pick(armed)
-    } else {
-      resetPointer()
-    }
-    return
-  }
-  // 點在牌堆的空白處是把牌收回去，不是抽出
-  if (position === null) {
+  // 只看按下時記的結果，不重新判斷：按下與放開要針對同一張牌
+  if (gesture.confirm !== null && isPickable(gesture.confirm)) {
+    pick(gesture.confirm)
+  } else if (gesture.confirm !== null || gesture.blank) {
+    // 抬起的是已抽走的牌，或點在牌堆的空白處：把牌收回去，不抽
     resetPointer()
   }
 }
@@ -503,20 +479,6 @@ function onPointerLeave(event: PointerEvent) {
   if (event.pointerType === 'mouse') {
     hoverIndex.value = null
   }
-}
-
-// 點到的是不是「目前抬起的那張牌」。牌與牌只差幾度，用角度換算時手指差幾個 px 就會算成隔壁張；
-// 抬起的牌已經放大並浮在最上層，看起來就是一張獨立的牌，所以改用它實際的範圍判斷。
-function hitsArmedCard(clientX: number, clientY: number) {
-  const face = armedIndex.value === null ? null : faceEls[armedIndex.value]
-  if (!face) {
-    return false
-  }
-  const rect = face.getBoundingClientRect()
-  const pad = 10
-  return (
-    clientX >= rect.left - pad && clientX <= rect.right + pad && clientY >= rect.top - pad && clientY <= rect.bottom + pad
-  )
 }
 
 function onClick(event: MouseEvent) {
