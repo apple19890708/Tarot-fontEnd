@@ -190,6 +190,18 @@ main:has([data-no-corner]) {
   color: var(--c-ink);
 }
 
+/* 塔羅結果頁牌陣區的星空底（2026-12-14）：中間一圈淡金光暈，加上幾顆重複排列的小星點。
+   顏色用語意色，白天會變成紙上的淡金暈與木色小點 */
+@utility bg-starry {
+  background-image:
+    radial-gradient(ellipse 60% 55% at 50% 45%, color-mix(in srgb, var(--c-accent-hue) 12%, transparent), transparent),
+    radial-gradient(1.5px 1.5px at 40px 60px, color-mix(in srgb, var(--c-accent-hue) 60%, transparent), transparent),
+    radial-gradient(1px 1px at 150px 190px, color-mix(in srgb, var(--c-tint) 55%, transparent), transparent),
+    radial-gradient(1px 1px at 230px 40px, color-mix(in srgb, var(--c-tint) 40%, transparent), transparent),
+    radial-gradient(1.5px 1.5px at 290px 240px, color-mix(in srgb, var(--c-accent-hue) 40%, transparent), transparent);
+  background-size: 100% 100%, 320px 280px, 320px 280px, 320px 280px, 320px 280px;
+}
+
 .book-paper {
   color: var(--c-ink);
   color-scheme: light;

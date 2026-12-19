@@ -40,13 +40,17 @@ const CARD_CHIP = 'rounded-full border border-accent-hue/30 bg-accent-hue/10 px-
 // 2026-12-11 桌機閱讀排版（使用者：「排版 字體大小 調的適合跟好閱讀一點，做好設計感現代一點」）：
 // 方框改成圓角淡框；開場的結論在桌機放大一級，是整篇最先要讀到的一句
 const INTRO_BOX = 'space-y-2 rounded-2xl border border-accent-hue/25 bg-accent-hue/5 px-4 py-3 text-ink sm:px-6 sm:py-5 sm:text-subtitle sm:leading-[1.8]'
-const SECTION_BOX = 'min-w-0 space-y-3 rounded-2xl border border-tint/10 bg-tint/5 px-4 py-4 sm:px-6 sm:py-5'
+// 2026-12-14 參考其他塔羅網站的文章式排版：桌機的各節不再一節一個框（框裡有框），改用上方細線分隔；
+// 手機維持方框。只有開場結論與最後的判斷留框，重點才突出
+const SECTION_BOX =
+  'min-w-0 space-y-3 rounded-2xl border border-tint/10 bg-tint/5 px-4 py-4 ' +
+  'sm:rounded-none sm:border-x-0 sm:border-b-0 sm:border-t-accent-hue/25 sm:bg-transparent sm:px-0 sm:pb-2 sm:pt-6'
 const FINAL_BOX = 'min-w-0 space-y-3 rounded-2xl border border-accent-hue/40 bg-accent-hue/5 px-4 py-4 sm:px-6 sm:py-5'
 // 「現況｜寶劍六逆」：位置放在牌名上方當小標，牌名才是標題
 const HEADING_PLACE = 'mb-1 block text-caption font-normal tracking-[0.2em] text-accent'
 // 連續的逐張牌小節（標題是「位置｜牌名」）在寬的容器裡排兩欄：每節只有一兩段，單欄排下來一行太長、整頁又拉得很長。
 // 容器寬度看外層的 @container（StepResult、DeckNarration），沒有 @container 時維持單欄
-const CARD_SECTION_GRID = 'grid min-w-0 gap-4 @5xl:grid-cols-2'
+const CARD_SECTION_GRID = 'grid min-w-0 gap-4 @5xl:grid-cols-2 @5xl:gap-x-12'
 
 function arrangeSections(fragment: DocumentFragment) {
   const nodes = [...fragment.childNodes]

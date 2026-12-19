@@ -9,6 +9,7 @@ import ExportButton from './ExportButton.vue'
 import NarrationFeedback from './NarrationFeedback.vue'
 import PixelChevron from './PixelChevron.vue'
 import ReadingAnalysisPanel from './ReadingAnalysisPanel.vue'
+import ResultHeading from './ResultHeading.vue'
 import SkeletonBlock from './SkeletonBlock.vue'
 import SpreadLayout from './SpreadLayout.vue'
 
@@ -263,17 +264,18 @@ function formatSuit(suit: string | null) {
        2026-11-20 使用者要求 AI 分析與追問放在牌義下面（原本在最上面） -->
   <!-- @container：裡面的欄數照這個元件自己的寬度決定，放進日記頁的半寬欄也不會擠（2026-11-20） -->
   <div ref="rootEl" class="@container flex min-w-0 flex-col gap-4 sm:gap-6">
-    <div class="space-y-3 border-b border-tint/10 pb-4 sm:space-y-4 sm:pb-6">
-      <div class="flex min-w-0 flex-wrap items-end justify-between gap-4">
+    <!-- 2026-12-14 參考其他塔羅網站：寬容器裡標題置中、問題放大成整頁的主標，牌陣名稱是上面的小標 -->
+    <div class="space-y-3 border-b border-tint/10 pb-4 sm:space-y-4 sm:pb-6 @xl:flex @xl:flex-col @xl:items-center @xl:gap-5 @xl:space-y-0 @xl:border-0 @xl:py-6 @xl:text-center">
+      <div class="flex min-w-0 flex-wrap items-end justify-between gap-4 @xl:contents">
         <div class="min-w-0">
           <p class="text-[10px] uppercase tracking-[0.2em] text-ink-muted sm:text-xs sm:tracking-[0.35em]">
             {{ stockMode ? 'Market Consult' : 'Reading Result' }}
           </p>
-          <h2 class="mt-1.5 text-2xl font-semibold text-ink sm:mt-2 sm:text-3xl">
+          <h2 class="mt-1.5 text-display font-semibold text-ink sm:mt-2 @xl:text-title @xl:font-normal @xl:tracking-[0.2em] @xl:text-accent">
             {{ stockMode ? `股市諮詢 · ${reading.spread.name}` : reading.spread.name }}
           </h2>
         </div>
-        <div v-if="!hideFlowActions" class="flex flex-wrap gap-2">
+        <div v-if="!hideFlowActions" class="flex flex-wrap gap-2 @xl:order-1 @xl:justify-center">
           <!-- 占卜結果預設不留存，按這個才會存進「我的紀錄」 -->
           <button
             v-if="saveStatus"
@@ -307,7 +309,7 @@ function formatSuit(suit: string | null) {
       </div>
 
       <!-- 問題是整頁的主詞，放在牌面清單上方並給足字級，不要縮在角落 -->
-      <p class="text-base font-medium leading-relaxed text-accent sm:text-xl">
+      <p class="text-subtitle font-medium leading-relaxed text-accent @xl:max-w-[24em] @xl:text-balance @xl:text-display @xl:font-semibold @xl:leading-[1.5] @xl:text-ink">
         {{ reading.question || '未填寫問題，這次抽牌以當下整體能量為主。' }}
       </p>
 
@@ -341,10 +343,11 @@ function formatSuit(suit: string | null) {
     <div
       v-if="resultSpread"
       :data-nav="stockMode ? '牌面輔助' : '牌陣'"
-      class="rounded-[1.5rem] border border-tint/10 bg-sink/45 p-3 sm:p-6"
+      class="rounded-[1.5rem] border border-tint/10 bg-sink/45 p-3 sm:p-6 @xl:bg-starry @xl:py-8"
       :class="{ 'order-2': stockMode }"
     >
-      <p class="mb-3 text-caption uppercase tracking-[0.3em] text-ink-muted">
+      <ResultHeading class="mb-6" :title="stockMode ? '牌面輔助' : '牌陣'" />
+      <p class="mb-3 text-caption uppercase tracking-[0.3em] text-ink-muted @xl:hidden">
         {{ stockMode ? 'Tarot Guidance' : 'Spread Layout' }}
       </p>
       <p v-if="stockMode" class="mb-4 text-sm leading-7 text-ink-muted">
@@ -355,36 +358,38 @@ function formatSuit(suit: string | null) {
 
     <!-- 2026-12-11 桌機閱讀排版：容器寬度 36rem 以上（@xl，桌機與平板）卡片不再固定高度、不在卡片裡捲動，牌圖放大；
          @3xl 起排兩欄。手機維持原本固定高度、在卡片裡捲（使用者只要求調整桌機） -->
+    <ResultHeading title="每張牌的牌義" class="mt-4" :class="{ 'order-3': stockMode }" />
+    <!-- 2026-12-14：寬容器裡牌圖固定在卡片左側放大，文字全部在右邊（圖用 absolute、卡片留左內距，手機的結構不用另寫一份） -->
     <div data-nav="每張牌的牌義" class="grid min-w-0 gap-4 @3xl:grid-cols-2 @3xl:gap-5" :class="{ 'order-3': stockMode }">
       <article
         v-for="(entry, index) in reading.cards"
         :key="`${entry.position?.key ?? index}-${entry.card.id}`"
-        class="flex h-[24rem] min-w-0 flex-col border-2 bg-sink/45 p-4 @xl:h-auto @xl:rounded-[1.5rem] @xl:border @xl:p-6"
+        class="flex h-[24rem] min-w-0 flex-col border-2 bg-sink/45 p-4 @xl:relative @xl:h-auto @xl:min-h-[17rem] @xl:rounded-[1.5rem] @xl:border @xl:p-6 @xl:pl-[10.5rem] @7xl:min-h-[20rem] @7xl:p-7 @7xl:pl-[13rem]"
         :class="reading.analysis?.theme.focusIndex === index ? 'border-accent-hue/40 @xl:shadow-[0_0_0_1px_var(--c-accent-line)]' : 'border-tint/10'"
       >
-        <div class="flex min-w-0 flex-shrink-0 items-start justify-between gap-3">
+        <div class="flex min-w-0 flex-shrink-0 items-start justify-between gap-3 @xl:flex-col">
           <div class="flex min-w-0 items-start gap-3">
             <img
               v-if="cardImageUrl(entry.card.image)"
               :src="cardImageUrl(entry.card.image)"
               :srcset="cardSrcset(entry.card.image)"
-              sizes="(min-width: 640px) 56px, 46px"
+              sizes="(min-width: 640px) 152px, 46px"
               :width="CARD_IMAGE_WIDTH" :height="CARD_IMAGE_HEIGHT"
               loading="lazy"
               decoding="async"
               :alt="entry.card.nameZh"
-              class="h-20 w-[2.9rem] flex-shrink-0 object-cover shadow-lg transition sm:h-24 sm:w-14 @xl:h-auto @xl:w-20 @xl:rounded-md @xl:object-contain"
+              class="h-20 w-[2.9rem] flex-shrink-0 object-cover shadow-lg transition sm:h-24 sm:w-14 @xl:absolute @xl:left-6 @xl:top-6 @xl:h-auto @xl:w-[7.5rem] @xl:rounded-lg @xl:object-contain @xl:shadow-[0_0.75rem_2rem_var(--c-shade)] @xl:ring-1 @xl:ring-accent-hue/30 @7xl:left-7 @7xl:top-7 @7xl:w-[9.5rem]"
               :class="{ 'rotate-180': entry.orientation === 'reversed' }"
             />
             <div class="min-w-0">
               <p class="text-caption tracking-[0.2em] text-accent">
-                {{ entry.position?.label ?? `第 ${index + 1} 張` }}
+                <span v-if="entry.position" class="mr-1.5 hidden tabular-nums opacity-70 @xl:inline">{{ String(index + 1).padStart(2, '0') }}</span>{{ entry.position?.label ?? `第 ${index + 1} 張` }}
               </p>
-              <h3 class="mt-1.5 break-words font-pixel text-[24px] text-ink sm:mt-2">{{ entry.card.nameZh }}</h3>
+              <h3 class="mt-1.5 break-words font-pixel text-[24px] text-ink sm:mt-2 @xl:text-title @xl:font-semibold @xl:[font-family:inherit]">{{ entry.card.nameZh }}</h3>
               <p class="mt-1 break-words text-caption italic text-ink-muted">{{ entry.card.nameEn || formatSuit(entry.card.suit) }}</p>
             </div>
           </div>
-          <div class="flex flex-col items-end gap-1 sm:gap-2">
+          <div class="flex flex-col items-end gap-1 sm:gap-2 @xl:flex-row @xl:flex-wrap @xl:items-center">
             <span class="whitespace-nowrap border-2 border-accent-hue/20 bg-accent-hue/10 px-2 py-0.5 text-caption font-medium text-accent sm:px-3 @xl:rounded-full @xl:border">
               {{ formatOrientation(entry.orientation) }}
             </span>
@@ -404,12 +409,13 @@ function formatSuit(suit: string | null) {
         </div>
 
         <!-- 內容區：手機固定卡片高度，超出的牌義在這裡捲動；桌機整張展開 -->
-        <div class="mt-4 min-h-0 min-w-0 flex-1 overflow-y-auto pr-1 @xl:mt-5 @xl:overflow-visible @xl:pr-0">
-          <div class="flex flex-wrap gap-2">
+        <div class="mt-4 min-h-0 min-w-0 flex-1 overflow-y-auto pr-1 @xl:mt-4 @xl:overflow-visible @xl:pr-0">
+          <!-- 關鍵字：手機是標籤；寬容器改成一行字用「·」隔開，標籤只留給正逆位、元素 -->
+          <div class="flex flex-wrap gap-2 @xl:gap-x-0">
             <span
               v-for="keyword in entry.card.keywords.slice(0, 4)"
               :key="keyword"
-              class="bg-tint/8 px-3 py-1 text-caption text-ink-soft @xl:rounded-full"
+              class="bg-tint/8 px-3 py-1 text-caption text-ink-soft @xl:bg-transparent @xl:p-0 @xl:text-ink-muted @xl:not-last:after:mx-2 @xl:not-last:after:text-accent @xl:not-last:after:content-['·']"
             >
               {{ keyword }}
             </span>
@@ -422,11 +428,15 @@ function formatSuit(suit: string | null) {
 
           <!-- 完整牌義，依小標題分組 -->
           <div v-if="entry.meaning?.length" class="mt-4 space-y-4 @xl:mt-5">
-            <div v-for="group in entry.meaning" :key="group.heading" class="min-w-0">
+            <div v-for="(group, groupIndex) in entry.meaning" :key="group.heading" class="min-w-0">
               <p class="text-caption font-semibold tracking-[0.15em] text-accent">
                 <span class="mr-1.5" aria-hidden="true">✦</span>{{ group.heading }}
               </p>
-              <ul class="mt-1.5 space-y-1 font-reading text-body leading-[1.85] text-ink-soft">
+              <!-- 第一組是核心訊息，字放大一級 -->
+              <ul
+                class="mt-1.5 space-y-1 font-reading text-body leading-[1.85] text-ink-soft"
+                :class="{ '@xl:text-subtitle @xl:leading-[1.7] @xl:text-ink': groupIndex === 0 }"
+              >
                 <li v-for="line in group.lines" :key="line">{{ line }}</li>
               </ul>
             </div>

@@ -79,6 +79,13 @@ const slots = computed(() =>
   })),
 )
 
+// 手機的牌位最窄只有 2.75rem，牌名用 caption（13px）會被截斷，維持 11px；寬容器才換成語意字級
+const SLOT_TEXT = 'text-[11px] @xl:text-caption' // check-rules-ignore：同上，窄牌位放不下 13px
+
+// 牌下面直接寫位置名稱，不用翻面就看得出這張牌在講什麼（2026-12-14）。
+// 欄數多的牌陣（雷諾曼大牌陣）牌位太窄、張數太多，不加
+const showPositionLabel = computed(() => grid.value.cols <= 6)
+
 function orientationLabel(card: LayoutCard | null) {
   if (!card?.orientation) {
     return ''
@@ -124,7 +131,7 @@ function orientationLabel(card: LayoutCard | null) {
             >
               <!-- 正面：有抽到牌就顯示圖，否則是空格 -->
               <span
-                class="absolute inset-0 flex items-center justify-center overflow-hidden border-2 border-tint/15 bg-tint/5 transition-colors [backface-visibility:hidden] group-hover:border-tint/25"
+                class="absolute inset-0 flex items-center justify-center overflow-hidden border-2 border-tint/15 bg-tint/5 transition-colors [backface-visibility:hidden] group-hover:border-tint/25 @xl:rounded-lg @xl:border @xl:border-accent-hue/30 @xl:shadow-[0_0.5rem_1.5rem_var(--c-shade)] @xl:group-hover:border-accent-hue/80"
               >
                 <img
                   v-if="slot.card && cardImageUrl(slot.card.card.image) && !failedImages.has(slot.position.key)"
@@ -151,7 +158,7 @@ function orientationLabel(card: LayoutCard | null) {
                 justify-center-safe：內容超出時從上方對齊，切掉的是說明尾端，不會把位置名稱切掉
               -->
               <span
-                class="absolute inset-0 flex flex-col justify-center-safe gap-0.5 overflow-hidden border-2 border-accent-hue/40 bg-accent-hue/8 px-1.5 py-1 text-center [backface-visibility:hidden] [transform:rotateY(180deg)]"
+                class="absolute inset-0 flex flex-col justify-center-safe gap-0.5 overflow-hidden border-2 border-accent-hue/40 bg-accent-hue/8 px-1.5 py-1 text-center [backface-visibility:hidden] [transform:rotateY(180deg)] @xl:rounded-lg @xl:border"
               >
                 <span class="line-clamp-2 shrink-0 break-words font-medium text-accent text-[11px] leading-tight lg:text-xs">
                   {{ slot.position.label }}
@@ -165,12 +172,14 @@ function orientationLabel(card: LayoutCard | null) {
             </span>
 
             <span
-              class="mt-1 block truncate text-center text-[11px] leading-tight"
-              :class="flippedKeys.has(slot.position.key) ? 'text-accent' : 'text-ink-muted'"
+              class="mt-1 block truncate text-center leading-tight @xl:mt-2.5 @xl:leading-snug"
+              :class="[SLOT_TEXT, flippedKeys.has(slot.position.key) ? 'text-accent' : 'text-ink-muted']"
             >
               <template v-if="slot.card">
+                <!-- 位置名稱：寬容器才放得下 -->
+                <span v-if="showPositionLabel" class="hidden truncate tracking-[0.1em] text-accent @xl:block" :title="slot.position.label">{{ slot.position.label }}</span>
                 {{ slot.card.card.nameZh }}
-                <span class="block text-[11px] text-ink-muted">{{ orientationLabel(slot.card) }}</span>
+                <span class="block text-ink-muted">{{ orientationLabel(slot.card) }}</span>
               </template>
               <template v-else>{{ slot.index + 1 }}. {{ slot.position.label }}</template>
             </span>
