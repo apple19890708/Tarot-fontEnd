@@ -9,7 +9,6 @@ import MarketPredictionChart from './MarketPredictionChart.vue'
 import MarketStrategyChart from './MarketStrategyChart.vue'
 import { formatNumber, formatSigned } from '../../lib/marketChart'
 import { signalGlossaryKeys } from '../../lib/marketGlossary'
-import { ROW_TINT } from '../../lib/table'
 import type { MarketResearch, MarketSignalBacktest, MarketStrategyResult } from '../../types'
 
 // 歷史回測、策略比較、機器學習預測。數字全由後端算好，這裡只排版、貼標籤與上色。
@@ -78,14 +77,20 @@ function moveText(value: number | null | undefined) {
 // 重點整理：只算次數夠多的訊號
 const signalCounts = computed(() => {
   const counts: Record<Edge, number> = { better: 0, same: 0, worse: 0 }
+  // 原本「次數太少」和「前後期相反」合在一起寫成「次數太少看不出來」，0050 的 5 個裡其實都是次數夠、但前後期相反（2026-12-19），分開算
   let few = 0
+  let mixed = 0
   for (const signal of props.research.backtest?.signals ?? []) {
     const edge = edgeOf(signal)
-    if (!signal.sufficient || !edge) few += 1 // 前後期相反的也算在「看不出來」
+    if (!signal.sufficient) few += 1
+    else if (!edge) mixed += 1
     else counts[edge] += 1
   }
-  return { ...counts, few }
+  return { ...counts, few, mixed }
 })
+
+// 列入操作建議計分的訊號（和操作建議分頁的「歷史回測」依據是同一批，每個 0.5 分）
+const countedSignals = computed(() => (props.research.backtest?.signals ?? []).filter((s) => s.verdict?.counted && s.verdict.direction !== 0))
 
 // ---- 策略回測：每個照規則買賣的做法和「買了一直抱著」比總報酬 ----
 const buyHold = computed(() => props.research.strategies?.strategies.find((s) => s.key === 'buyHold') ?? null)
@@ -143,7 +148,14 @@ const topFactors = computed(() => {
             <span v-if="signalCounts.better" class="border px-1.5 text-caption" :class="EDGE_STYLES.better">{{ EDGE_LABELS.better }} {{ signalCounts.better }} 個</span>
             <span v-if="signalCounts.same" class="border px-1.5 text-caption" :class="EDGE_STYLES.same">{{ EDGE_LABELS.same }} {{ signalCounts.same }} 個</span>
             <span v-if="signalCounts.worse" class="border px-1.5 text-caption" :class="EDGE_STYLES.worse">{{ EDGE_LABELS.worse }} {{ signalCounts.worse }} 個</span>
+            <span v-if="signalCounts.mixed" class="text-caption text-ink-muted">早期和近期結果相反 {{ signalCounts.mixed }} 個</span>
             <span v-if="signalCounts.few" class="text-caption text-ink-muted">次數太少看不出來 {{ signalCounts.few }} 個</span>
+          </dd>
+          <dd class="text-caption text-ink-muted">
+            <template v-if="countedSignals.length">
+              其中 {{ countedSignals.map((s) => `${s.label} ${s.value}`).join('、') }} 有列入操作建議的計分（每個 0.5 分）。
+            </template>
+            <template v-else>沒有一個訊號明顯比平常更常漲或更常跌，操作建議沒有用到這裡的訊號。</template>
           </dd>
         </div>
         <div v-if="bestStrategy" class="space-y-1">
@@ -204,11 +216,16 @@ const topFactors = computed(() => {
         </p>
       </div>
 
+      <!-- 每個現象一列：標題、結論、10 天後上漲的機會 vs 平常；5／10／20 天與最慘的一次收在「細節」裡。
+           原本每張卡片都印一大段「合理範圍」的說明，一檔有六七個現象就要捲很久（2026-12-19），說明改放進標題旁的「?」 -->
+      <p class="flex items-center gap-1.5 text-caption text-ink-muted">
+        黃條是出現後 10 天上漲的機會，白線是平常；下面細條是合理範圍<HelpTip term="backtestInterval" />
+      </p>
       <ul class="space-y-2">
         <li
           v-for="signal in research.backtest.signals"
           :key="signal.key"
-          class="space-y-2.5 border-2 border-tint/10 bg-tint/5 p-3"
+          class="space-y-2 border-2 border-tint/10 bg-tint/5 p-3"
           :class="signal.sufficient ? '' : 'opacity-75'"
         >
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -217,6 +234,7 @@ const topFactors = computed(() => {
             <span v-if="edgeOf(signal) && signal.sufficient" class="border px-1.5 text-caption" :class="EDGE_STYLES[edgeOf(signal)!]">
               {{ EDGE_LABELS[edgeOf(signal)!] }}
             </span>
+            <span v-if="signal.verdict?.counted && signal.verdict.direction !== 0" class="border border-accent-hue/40 px-1.5 text-caption text-accent">列入操作建議</span>
             <span v-if="!signal.sufficient" class="border border-accent-hue/40 px-1.5 text-caption text-accent">次數太少，參考就好</span>
             <span v-if="signal.consistent === false" class="border border-accent-hue/40 px-1.5 text-caption text-accent">早期和近期結果相反</span>
             <span v-if="signal.verdict?.reason === 'horizonConflict'" class="border border-accent-hue/40 px-1.5 text-caption text-accent">5／20 天方向相反</span>
@@ -227,10 +245,10 @@ const topFactors = computed(() => {
           <div>
             <div class="flex flex-wrap items-baseline justify-between gap-x-3 text-body tabular-nums">
               <span class="text-ink-muted">
-                出現後 10 天，上漲的機會
+                出現後 10 天上漲的機會
                 <span class="ml-1 text-subtitle font-semibold" :class="winRateClass(signal)">{{ pct(win10(signal)?.winRate) }}</span>
               </span>
-              <span class="text-ink-muted">平常是 {{ pct(baseline10) }}</span>
+              <span class="text-ink-muted">平常 {{ pct(baseline10) }}<template v-if="signal.verdict?.interval">・合理範圍 {{ pct(signal.verdict.interval.low, 0) }}～{{ pct(signal.verdict.interval.high, 0) }}</template></span>
             </div>
             <!-- 長條：這個現象之後的上漲機會；白線：平常；下方細條：依出現次數估的合理範圍 -->
             <div class="relative mt-1.5 h-2.5 bg-tint/10" aria-hidden="true">
@@ -243,23 +261,23 @@ const topFactors = computed(() => {
                 :style="{ left: `${signal.verdict.interval.low}%`, width: `${signal.verdict.interval.high - signal.verdict.interval.low}%` }"
               />
             </div>
-            <p v-if="signal.verdict?.interval" class="mt-1 text-caption tabular-nums text-ink-muted">
-              下面的細條是合理範圍 {{ pct(signal.verdict.interval.low) }}～{{ pct(signal.verdict.interval.high) }}：出現次數越少，範圍越寬。整段都在白線右邊才算「比平常更常漲」，整段在左邊才算「更常跌」。
-            </p>
-            <p v-else class="mt-1 text-caption text-ink-muted">黃條是這個現象之後的上漲機會，白線是平常；黃條超過白線越多越好。</p>
           </div>
 
-          <!-- 5／10／20 天的細節 -->
-          <dl class="grid grid-cols-3 gap-2 text-body tabular-nums">
-            <div v-for="h in signal.horizons" :key="h.days" class="border border-tint/10 px-2 py-1.5">
-              <dt class="text-caption text-ink-muted">過 {{ h.days }} 天</dt>
-              <dd class="text-ink">{{ pct(h.winRate) }} 會漲</dd>
-              <dd class="text-caption">平均 <span :class="trendClass(h.avgReturn)">{{ moveText(h.avgReturn) }}</span></dd>
+          <details class="group">
+            <summary class="cursor-pointer text-caption text-ink-soft hover:text-ink">看 5／10／20 天的細節</summary>
+            <div class="mt-2 space-y-2">
+              <dl class="grid grid-cols-3 gap-2 text-body tabular-nums">
+                <div v-for="h in signal.horizons" :key="h.days" class="border border-tint/10 px-2 py-1.5">
+                  <dt class="text-caption text-ink-muted">過 {{ h.days }} 天</dt>
+                  <dd class="text-ink">{{ pct(h.winRate) }} 會漲</dd>
+                  <dd class="text-caption">平均 <span :class="trendClass(h.avgReturn)">{{ moveText(h.avgReturn) }}</span></dd>
+                </div>
+              </dl>
+              <p class="text-caption tabular-nums text-ink-muted">
+                10 天內最慘的一次：<span :class="trendClass(win10(signal)?.worst)">{{ moveText(win10(signal)?.worst) }}</span>
+              </p>
             </div>
-          </dl>
-          <p class="text-caption tabular-nums text-ink-muted">
-            10 天內最慘的一次：<span :class="trendClass(win10(signal)?.worst)">{{ moveText(win10(signal)?.worst) }}</span>
-          </p>
+          </details>
           <p v-if="signal.consistent === false && signal.periods" class="text-caption tabular-nums text-accent">
             早期出現後 {{ pct(signal.periods.early.winRate) }} 會漲（當時平常 {{ pct(signal.periods.early.baseline) }}），
             近期變成 {{ pct(signal.periods.late.winRate) }}（當時平常 {{ pct(signal.periods.late.baseline) }}），前後相反，可能只是剛好碰上，僅供參考。
@@ -297,8 +315,12 @@ const topFactors = computed(() => {
       </div>
 
       <ul class="space-y-2">
-        <!-- --sticky-bg：卡片是淡底（bg-tint/5），裡面小表固定的第一欄要用同一個顏色，否則是一塊比較深的方塊（ROW_TINT 同一個算法） -->
-        <li v-for="s in activeStrategies" :key="s.key" class="space-y-2.5 border-2 border-tint/10 p-3" :class="ROW_TINT">
+        <!-- 卡片放在 MarketPanel 的面板與卡片裡：固定欄照「這張卡＋外層」的半透明層數疊（--sticky-layers），用 ROW_TINT（只以 surface 混色）會比卡片深一塊（2026-12-19） -->
+        <li
+          v-for="s in activeStrategies"
+          :key="s.key"
+          class="space-y-2.5 border-2 border-tint/10 bg-tint/5 p-3 [--sticky-layers:linear-gradient(color-mix(in_srgb,var(--c-tint)_5%,transparent),color-mix(in_srgb,var(--c-tint)_5%,transparent)),var(--panel-layers,none)]"
+        >
           <!-- 標題列：名稱＋白話說明放進「?」；標籤（含現在該持有或空手）一律同一排換行，手機上不會只剩一個靠右的孤字 -->
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span class="flex items-center gap-1.5 font-semibold text-ink">

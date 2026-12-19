@@ -317,7 +317,15 @@ onBeforeUnmount(() => {
         <div ref="bodyEl" class="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
           <!-- 行情、走勢、籌碼、回測、操作建議：和股市諮詢結果頁同一個元件 -->
           <!-- 第一列（標題與更新報價）右邊留空間，不要被浮在右上角的水晶球蓋住 -->
-          <MarketPanel class="[&>div:first-child]:pr-12" tabs :snapshot="snapshot" :status="status" :error="error" @refresh="load" />
+          <MarketPanel
+            class="[&>div:first-child]:pr-12"
+            tabs
+            :snapshot="snapshot"
+            :status="status"
+            :error="error"
+            :avg-cost="view?.holding?.avgCost ?? null"
+            @refresh="load"
+          />
 
           <template v-if="view">
             <!-- 我的持股 -->

@@ -27,6 +27,8 @@ const props = defineProps<{
   hideRefresh?: boolean
   // 操作建議、除權息、籌碼與估值、歷史回測與模型改成分頁籤（個股分析彈窗用；結果頁與紀錄維持一段接一段）
   tabs?: boolean
+  // 使用者這檔的平均成本（個股分析彈窗有持股時才給），操作建議的價位地圖會標出來
+  avgCost?: number | null
 }>()
 
 const emit = defineEmits<{ refresh: [] }>()
@@ -205,8 +207,10 @@ function indicatorRows(item: MarketItem) {
       <article
         v-for="item in snapshot.items"
         :key="item.symbol || item.code || item.name"
-        class="space-y-4 border-2 border-tint/10 bg-tint/5 p-3 sm:p-4"
+        class="space-y-4 border-2 border-tint/10 bg-tint/5 p-3 sm:p-4 [--panel-layers:linear-gradient(color-mix(in_srgb,var(--c-tint)_5%,transparent),color-mix(in_srgb,var(--c-tint)_5%,transparent)),linear-gradient(color-mix(in_srgb,var(--c-sink)_45%,transparent),color-mix(in_srgb,var(--c-sink)_45%,transparent))]"
       >
+        <!-- --panel-layers：這張卡上面疊的半透明底色（這張卡 5% tint、外層面板 45% sink，由上到下），裡面表格的固定欄
+             照同樣的層數疊（DataTable 的 --sticky-layers），才會和卡片同色（MarketResearch 的策略小表，2026-12-19） -->
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div class="min-w-0">
             <h3 class="truncate text-subtitle font-semibold text-ink">
@@ -317,7 +321,7 @@ function indicatorRows(item: MarketItem) {
             :aria-labelledby="`panel-tab-${itemKey(item)}-${currentTab(item)}`"
             class="pt-4"
           >
-            <MarketAdvice v-if="currentTab(item) === 'advice' && item.advice" :advice="item.advice" :item="item" />
+            <MarketAdvice v-if="currentTab(item) === 'advice' && item.advice" :advice="item.advice" :item="item" :avg-cost="avgCost" />
             <MarketDividendRecords v-else-if="currentTab(item) === 'dividends'" :records="item.dividendRecords ?? null" :market="item.market" />
             <MarketChips v-else-if="currentTab(item) === 'chips'" :chips="item.chips" :valuation="item.valuation" />
             <MarketResearch v-else-if="currentTab(item) === 'research' && item.research" :research="item.research" />

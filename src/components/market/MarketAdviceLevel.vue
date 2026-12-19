@@ -6,6 +6,8 @@ import { formatNumber } from '../../lib/marketChart'
 // 按鈕的三種字（設提醒／設定中…／已設提醒）疊在同一格、保留最寬的寬度，切換時不變寬（見 ui-check 第 1 類）
 const props = defineProps<{
   price: number
+  // 離現價的 %（價位地圖用；舊版後端沒有時不顯示）
+  pct?: number | null
   label?: string
   tone: 'down' | 'up' | 'accent'
   // 沒有標的資訊時不能設提醒，不顯示按鈕
@@ -32,7 +34,12 @@ function onClick() {
     <!-- 價位和按鈕同一行，說明另起一行佔滿寬度：說明可能很長（例如「最遠設到 −10%（…），收盤跌破才算」），
          擠在按鈕左邊時三欄排版下一行只剩四五個字（2026-11-12 使用者回報） -->
     <div class="flex items-center justify-between gap-3">
-      <p class="min-w-0 text-subtitle font-semibold tabular-nums text-ink">{{ formatNumber(price) }}</p>
+      <p class="min-w-0 text-subtitle font-semibold tabular-nums text-ink">
+        {{ formatNumber(price) }}
+        <span v-if="pct !== undefined && pct !== null" class="ml-1 text-body font-normal" :class="pct > 0 ? 'text-up' : pct < 0 ? 'text-down' : 'text-ink-muted'">
+          {{ pct > 0 ? '+' : '' }}{{ formatNumber(pct, 1) }}%
+        </span>
+      </p>
       <button
         v-if="canAlert"
         type="button"

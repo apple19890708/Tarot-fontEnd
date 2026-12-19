@@ -183,11 +183,19 @@ export interface MarketAdvice {
     targetsLabel: string
     // 偏空時為 null（不建議買進，這個比例沒有意義）
     riskReward: number | null
+    // 出場點離現價的 %（正數，規則版本 5；舊版後端沒有）
+    stopPct?: number
   }
+  // 部位上限：每次最多賠總資金 riskPct% 時，這檔最多放總資金的幾 %；偏空為 null（舊版後端沒有）
+  sizing?: { riskPct: number; stopPct: number; maxPositionPct: number; text: string } | null
   forNew: string
   forHolders: string
   positionSize: string
   risks: string[]
+  // 接下來約 30 天要注意的事（除權息、營收公布；個股分析彈窗的台股個股才有）
+  events?: { date: string; kind: 'exDividend' | 'revenue'; text: string }[]
+  // 短中期和長期結論相反時，說明各自給誰看（方向相同時為 null）
+  horizonNote?: string | null
   // 長期建議（半年以上，看年線、大盤、估值、營收）；歷史不到約一年、或舊版後端時沒有
   longTerm?: MarketLongTermAdvice | null
 }
@@ -388,6 +396,10 @@ export interface MarketLevel {
   strength?: 'strong' | 'normal' | 'weak'
   // 強弱的白話說明（後端產生）；一般的為 null
   note?: string | null
+  // 操作建議的出場點、目標／減碼點才有：離現價的 %（出場點是負的）；舊版後端沒有
+  pct?: number
+  // 出場點被移到近期低點下方時，那個低點（規則版本 5）
+  anchor?: { price: number; label: string }
 }
 
 export interface MarketAnalysis {
